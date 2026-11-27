@@ -1,0 +1,47 @@
+name: GDrive Keep Alive
+
+# Jednou mesicne se prihlasi ke Google Disku pres GDRIVE_OAUTH2,
+# aby propojeni nevyprselo kvuli 6 mesicum neaktivity.
+
+on:
+  schedule:
+    - cron: '17 6 1 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    name: Check Google Drive access
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh Google Drive token
+        env:
+          S_GDRIVE_OAUTH2: ${{ secrets.GDRIVE_OAUTH2 }}
+        run: |
+          if [ -z "$S_GDRIVE_OAUTH2" ]; then
+            echo "Secret GDRIVE_OAUTH2 chybi."
+            exit 1
+          fi
+          DECODED=$(printf '%s' "$S_GDRIVE_OAUTH2" | base64 -d)
+          CLIENT_ID=$(printf '%s' "$DECODED" | cut -d'|' -f1)
+          REFRESH_TOKEN=$(printf '%s' "$DECODED" | cut -d'|' -f2)
+          echo "::add-mask::$CLIENT_ID"
+          echo "::add-mask::$REFRESH_TOKEN"
+          RESPONSE=$(curl -s -X POST https://oauth2.googleapis.com/token \
+            -d client_id="$CLIENT_ID" \
+            -d refresh_token="$REFRESH_TOKEN" \
+            -d grant_type=refresh_token)
+          ACCESS_TOKEN=$(printf '%s' "$RESPONSE" | jq -r .access_token)
+          if [ -z "$ACCESS_TOKEN" ] || [ "$ACCESS_TOKEN" = "null" ]; then
+            echo "Propojeni s Google Diskem uz neplati. Vygenerujte novy GDRIVE_OAUTH2."
+            printf '%s\n' "$RESPONSE" | jq '{error, error_description}'
+            exit 1
+          fi
+          echo "::add-mask::$ACCESS_TOKEN"
+          HTTP=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            "https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)")
+          if [ "$HTTP" != "200" ]; then
+            echo "Google Disk odpovedel chybou HTTP $HTTP."
+            exit 1
+          fi
+          echo "Propojeni s Google Diskem plati a bylo obnoveno."
