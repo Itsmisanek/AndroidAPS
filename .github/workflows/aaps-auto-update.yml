@@ -8,6 +8,10 @@ name: AAPS Auto Update
 on:
   schedule:
     - cron: '23 4 * * *'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/aaps-auto-update.yml'
   workflow_dispatch:
 
 concurrency:
