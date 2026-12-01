@@ -1,9 +1,10 @@
 name: AAPS Auto Update
 
 # Kazdy den zkontroluje, jestli nightscout/AndroidAPS vydal novy stabilni
-# release. Pokud jeho APK jeste neni na Google Disku (AAPS/<verze>), sestavi
-# ho stejne jako "AAPS CI" (fullRelease, beze zmen v kodu, podepsane klicem
-# ze Secrets) a nahraje na Disk. Stavajici workflow nemeni.
+# release. Pro varianty fullRelease (AAPS + Wear) a aapsclientRelease
+# (AAPSClient + Wear), jejichz APK jeste nejsou na Google Disku (AAPS/<verze>),
+# je sestavi stejne jako "AAPS CI" (beze zmen v kodu, podepsane klicem ze
+# Secrets) a nahraje na Disk. Stavajici workflow nemeni.
 
 on:
   schedule:
@@ -25,6 +26,7 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       build: ${{ steps.drive.outputs.build }}
+      variants: ${{ steps.drive.outputs.variants }}
     steps:
       - name: Latest upstream release
         id: release
@@ -58,23 +60,46 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$ACCESS_TOKEN"
-          Q="name='aaps-${TAG}.apk' and trashed=false"
-          ENC=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$Q")
-          COUNT=$(curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
-            "https://www.googleapis.com/drive/v3/files?q=${ENC}&fields=files(id)" | jq '.files | length')
-          if [ "$COUNT" -gt 0 ]; then
-            echo "✅ aaps-${TAG}.apk is already on Google Drive, nothing to do."
-            echo "build=false" >> "$GITHUB_OUTPUT"
+          exists() {
+            local Q="name='$1' and trashed=false"
+            local ENC
+            ENC=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$Q")
+            curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
+              "https://www.googleapis.com/drive/v3/files?q=${ENC}&fields=files(id)" | jq '.files | length'
+          }
+          VARIANTS=()
+          # fullRelease -> aaps-<tag>.apk, aapsclientRelease -> aaps-<tag>-aapsclient.apk
+          if [ "$(exists "aaps-${TAG}.apk")" -gt 0 ]; then
+            echo "✅ aaps-${TAG}.apk is already on Google Drive."
           else
-            echo "🆕 aaps-${TAG}.apk not found on Google Drive, building."
+            echo "🆕 aaps-${TAG}.apk missing, will build fullRelease."
+            VARIANTS+=("fullRelease")
+          fi
+          if [ "$(exists "aaps-${TAG}-aapsclient.apk")" -gt 0 ]; then
+            echo "✅ aaps-${TAG}-aapsclient.apk is already on Google Drive."
+          else
+            echo "🆕 aaps-${TAG}-aapsclient.apk missing, will build aapsclientRelease."
+            VARIANTS+=("aapsclientRelease")
+          fi
+          if [ ${#VARIANTS[@]} -eq 0 ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo 'variants=[]' >> "$GITHUB_OUTPUT"
+          else
             echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "variants=$(printf '%s\n' "${VARIANTS[@]}" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
           fi
 
   build:
-    name: Build AAPS
+    name: Build AAPS (${{ matrix.variant }})
     needs: check
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # one at a time, so the two variants never race creating the Drive folders
+      max-parallel: 1
+      matrix:
+        variant: ${{ fromJSON(needs.check.outputs.variants) }}
     steps:
       - name: Decode Secrets Keystore Set and Oauth2 to Env
         env:
@@ -246,7 +271,7 @@ jobs:
 
       - name: Set BUILD_VARIANT
         run: |
-          BUILD_VARIANT="fullRelease"
+          BUILD_VARIANT="${{ matrix.variant }}"
           echo "BUILD_VARIANT=$BUILD_VARIANT" >> $GITHUB_ENV
           VARIANT_FLAVOR=$(echo "$BUILD_VARIANT" | sed -E 's/(Release|Debug)$//' | tr '[:upper:]' '[:lower:]')
           VARIANT_TYPE=$(echo "$BUILD_VARIANT" | grep -oE '(Release|Debug)$' | tr '[:upper:]' '[:lower:]')
