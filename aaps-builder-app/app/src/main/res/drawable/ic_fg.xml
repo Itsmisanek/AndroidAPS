@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto AAPS launcher foreground: a drop inside a round "update" arrow. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- soft light disc behind the symbol -->
+    <path android:fillColor="#26FFFFFF"
+        android:pathData="M54,25A29,29 0 1 1 53.99,25Z" />
+    <!-- round arrow (300 degrees) -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.6"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M61.52,33.33A22,22 0 1 1 39.86,37.15" />
+    <!-- arrow head -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M45.6,32.2L41.6,42.9L34.7,35.0Z" />
+    <!-- drop -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,40C54,40 45,50.5 45,56.5A9,9 0 0 0 63,56.5C63,50.5 54,40 54,40Z" />
+    <!-- shine on the drop -->
+    <path android:fillColor="#66D81B72"
+        android:pathData="M50.2,55.2A3.2,3.2 0 0 0 52.4,60.8A4.4,4.4 0 0 1 50.2,55.2Z" />
+</vector>

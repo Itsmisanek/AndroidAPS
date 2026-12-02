@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Auto AAPS notification icon: drop inside a round arrow (white, status bar). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M14.94,3.92A8.6,8.6 0 1 1 6.47,5.41" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8.46,3.74L7.08,7.38L4.64,4.46Z" />
     <path android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2C12,2 5,10.5 5,15A7,7 0 0 0 19,15C19,10.5 12,2 12,2ZM11,9H13V14H15.5L12,18.5L8.5,14H11Z" />
+        android:pathData="M12,7C12,7 8.6,11 8.6,13.3A3.4,3.4 0 0 0 15.4,13.3C15.4,11 12,7 12,7Z" />
 </vector>

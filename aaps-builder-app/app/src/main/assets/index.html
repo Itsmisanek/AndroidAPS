@@ -3,246 +3,330 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2a1640">
+<meta name="theme-color" content="#C2185B">
 <title>Auto AAPS</title>
 <style>
-:root{color-scheme:dark;accent-color:#ff9a1f;--top:#2a1640;--lime:#ffb547;--coral:#ff5d6c;--bg:#170d22;--ink:#f3ecf8;--mute:#b4a3c4;--line:#3f2a56;--card:#231433;--go:#ff8a00;--goInk:#1c0f26;--purple:#8a3ffc}
+:root{
+  color-scheme:light;accent-color:#E8458B;
+  --pink:#E8458B;--pinkDeep:#C2185B;--pinkSoft:#FFE3EF;--pinkLine:#F6CFE0;
+  --bg:#FFF5F9;--card:#FFFFFF;--ink:#2D0F1F;--mute:#8A6476;
+  --ok:#1F9D6B;--okSoft:#E3F6EE;--warn:#C98A12;--warnSoft:#FFF4DC;--bad:#D7263D;--badSoft:#FDE6EA;
+  --r:20px;--shadow:0 6px 20px rgba(194,24,91,.10)
+}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-.wrap{max-width:560px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
-header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 0 12px;border-bottom:3px solid var(--go);background:linear-gradient(90deg,#3b1259,#2a1640)}
-h1{font-size:22px;line-height:1.1;margin:0;letter-spacing:-.01em}
-header p{margin:0;color:var(--lime)}
-.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 18px}
-.facts>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.facts .wide{grid-column:1/-1;background:#16331f;border-color:#3fb950}
-.facts>div:first-child{border-color:var(--purple);background:#2c1645}
-.facts>div:first-child b{color:#c9a8ff}
-.facts div{display:flex;flex-direction:column;min-width:0}
-.facts span{color:var(--mute)}
-.facts span{font-size:13px}
-.facts b{color:var(--ink);font-weight:700;font-size:20px}
-.facts .new{color:#3fb950}
-section{border-bottom:1px solid var(--line);padding:18px 0}
-h2{font-size:20px;margin:0 0 10px}
-label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
-input,select{width:100%;font:16px system-ui,sans-serif;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:48px}
-button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:14px;border:0;border-radius:12px;background:var(--go);color:var(--goInk);font:600 17px system-ui,sans-serif;text-decoration:none;cursor:pointer}
-button.alt,.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-button:disabled{opacity:.6}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.msg{margin-top:12px;padding:12px;border-radius:10px;background:#16331f;border-left:4px solid #3fb950;font-size:15px}
-.msg.err{background:#3a1520}
-.msg.err{border-color:var(--coral)}
-.who{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.who button{width:auto;min-height:40px;margin:0;padding:0 14px;font-size:15px}
-.run{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
-.run b{color:var(--ink)}
-.run.r-ok{border-left:5px solid #3fb950}.run.r-bad{border-left:5px solid var(--coral);background:#2e1222}.run.r-wait{border-left:5px solid #e3b341;background:#2e2414}
+.page{max-width:560px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom))}
 
-.dot{width:22px;height:22px;border-radius:50%;margin-top:2px}
-.ok{background:#3fb950}.bad{background:var(--coral)}.wait{background:#d4a72c;animation:p 1.2s infinite}
-@keyframes p{50%{opacity:.35}}
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-left)) 12px;background:linear-gradient(135deg,#FF7BB4,#D81B72);color:#fff;border-radius:0 0 26px 26px;box-shadow:var(--shadow)}
+.bar .logo{width:40px;height:40px;flex:none}
+.bar h1{flex:1;margin:0;font-size:21px;letter-spacing:.01em}
+.bar h1 small{display:block;font-size:12px;font-weight:500;opacity:.85;letter-spacing:0}
+.iconbtn{width:44px;height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:21px;display:grid;place-items:center;cursor:pointer}
+
+/* cards + text */
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;margin-top:16px}
+h2{font-size:18px;margin:0 0 8px}
+h3{font-size:16px;margin:0 0 6px}
 .small{font-size:14px;color:var(--mute)}
-ol{padding-left:20px;margin:6px 0}
-details{margin-top:10px}
-summary{cursor:pointer;color:var(--lime);font-weight:600}
-a{color:var(--lime)}
-.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:10px 0}
-.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
-.chk .small{font-size:14px}
-main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-section{border-bottom:0}
-h2.gap{margin-top:28px}
-nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--top);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{margin:0;color:var(--mute);min-height:62px;border-radius:0;background:transparent;color:var(--mute);flex-direction:column;gap:2px;font-size:13px;font-weight:600}
-nav button .ico{font-size:20px;line-height:1}
-nav button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
-.who span{font-size:16px}
-#guide{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.gwrap{max-width:560px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 32px}
-.ghead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}
-.ghead b{font-size:20px}
-.gx{width:44px;min-height:44px;margin:0;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:18px}
-.hlt{color:var(--go);font-weight:700}
-.step{display:grid;grid-template-columns:34px 1fr;gap:12px;margin-top:22px}
-.sn{width:34px;height:34px;border-radius:50%;background:var(--go);color:var(--goInk);display:grid;place-items:center;font-weight:800}
-.sb h3{margin:4px 0 8px;font-size:18px}
-.sb p{margin:8px 0}
-code{background:var(--card);padding:1px 6px;border-radius:6px}
-.mock{background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:12px;font:14px/1.4 -apple-system,system-ui,sans-serif;color:#e6edf3}
-.mock.mine{background:var(--card);border-color:var(--line)}
+a{color:var(--pinkDeep)}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,select{width:100%;font:16px system-ui,sans-serif;padding:12px 14px;border-radius:14px;border:1.5px solid var(--pinkLine);background:#fff;color:var(--ink);min-height:50px}
+input:focus,select:focus{outline:none;border-color:var(--pink)}
+
+/* buttons */
+button,.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin-top:14px;border:0;border-radius:16px;background:var(--pink);color:#fff;font:700 17px system-ui,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 4px 12px rgba(232,69,139,.3)}
+button.ghost,.btn.ghost{background:var(--pinkSoft);color:var(--pinkDeep);box-shadow:none}
+button.line{background:#fff;color:var(--pinkDeep);border:1.5px solid var(--pinkLine);box-shadow:none}
+button:disabled{opacity:.55}
+.big{min-height:64px;font-size:19px;border-radius:20px}
+
+/* messages */
+.msg{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--okSoft);color:#0f5a3c;font-size:15px}
+.msg.err{background:var(--badSoft);color:#8a1325}
+
+/* hero status */
+.hero{text-align:center;padding:24px 18px}
+.ring{width:150px;height:150px;margin:4px auto 10px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--pink) 0 100%);padding:9px}
+.ring>div{width:100%;height:100%;border-radius:50%;background:#fff;display:grid;place-items:center;align-content:center}
+.ring b{font-size:30px;line-height:1.1}
+.ring span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.hero.isnew .ring{background:conic-gradient(var(--warn) 0 100%)}
+.hero p{margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.chip{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--pinkSoft);color:var(--pinkDeep)}
+.chip.ok{background:var(--okSoft);color:#0f5a3c}.chip.bad{background:var(--badSoft);color:#8a1325}
+
+/* timeline of builds */
+.tl{list-style:none;margin:6px 0 0;padding:0}
+.tl a{display:grid;grid-template-columns:14px 1fr auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #F7E4EC;color:var(--ink);text-decoration:none}
+.tl li:last-child a{border-bottom:0}
+.dot{width:12px;height:12px;border-radius:50%}
+.d-ok{background:var(--ok)}.d-bad{background:var(--bad)}.d-wait{background:var(--warn);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+.st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
+.s-ok{background:var(--okSoft);color:#0f5a3c}.s-bad{background:var(--badSoft);color:#8a1325}.s-wait{background:var(--warnSoft);color:#7a5208}
+
+/* advanced build */
+details{margin-top:16px}
+summary{list-style:none;cursor:pointer;font-weight:700;color:var(--pinkDeep);display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";font-size:20px}
+details[open] summary::after{content:"－"}
+.opt{display:flex;align-items:flex-start;gap:12px;padding:12px;margin-top:8px;border-radius:14px;border:1.5px solid var(--pinkLine);background:#fff}
+.opt input{width:22px;height:22px;min-height:0;flex:none;margin:2px 0 0}
+.opt b{display:block}
+
+/* toggle switch rows */
+.row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #F7E4EC}
+.row:last-child{border-bottom:0}
+.row .t{flex:1}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:30px;min-height:0;flex:none;border-radius:999px;background:#E9D3DD;position:relative;border:0;padding:0;margin:0;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.sw:checked{background:var(--pink)}
+.sw:checked::after{left:25px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--pinkSoft);padding:5px;border-radius:16px;margin-top:8px}
+.seg label{margin:0;text-align:center;padding:10px;border-radius:12px;color:var(--pinkDeep);font-weight:600;cursor:pointer}
+.seg input{display:none}
+.seg label:has(input:checked){background:#fff;box-shadow:var(--shadow)}
+
+/* login */
+#login .page{padding-top:calc(env(safe-area-inset-top) + 8px)}
+.welcome{text-align:center;padding:26px 18px 20px}
+.welcome .logo{width:84px;height:84px}
+.welcome h2{font-size:24px;margin:10px 0 4px}
+
+/* full screen sheets (settings, guide) */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding-bottom:env(safe-area-inset-bottom)}
+.sheet .bar{border-radius:0 0 26px 26px}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0}
+.steps>li{position:relative;padding:0 0 0 52px;margin-top:22px}
+.steps>li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;height:36px;border-radius:12px;background:var(--pink);color:#fff;font-weight:800;display:grid;place-items:center}
+.steps h3{margin:6px 0 8px}
+code{background:var(--pinkSoft);color:var(--pinkDeep);padding:1px 7px;border-radius:7px}
+.hlt{color:var(--pinkDeep);font-weight:700}
+.bad2{color:var(--bad);font-weight:600}
+/* small pictures of the GitHub page (GitHub's own dark look) */
+.mock{background:#0d1117;border:1px solid #30363d;border-radius:14px;padding:12px;font:14px/1.4 -apple-system,system-ui,sans-serif;color:#e6edf3}
+.mock.mine{background:#fff;border-color:var(--pinkLine);color:var(--ink)}
 .mt{font-weight:700;margin-bottom:8px}
 .ml{font-size:13px;color:#9198a1;margin:8px 0 4px}
 .mi{border:1px solid #30363d;border-radius:6px;padding:7px 10px;background:#010409}
+.mock.mine .mi{border-color:var(--pinkLine);background:#fff}
 .mr{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px}
 .rd{width:14px;height:14px;border-radius:50%;border:2px solid #9198a1;flex:none}
 .rd.on{border:4px solid #2f81f7}
 .mp{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:6px;margin-top:6px;background:#151b23}
 .mb2{display:inline-block;padding:6px 10px;border:1px solid #30363d;border-radius:6px}
 .mb3{background:#238636;color:#fff;border-radius:6px;padding:8px;text-align:center;font-weight:600}
-.mb4{background:var(--go);color:var(--goInk);border-radius:8px;padding:8px;text-align:center;font-weight:700;margin-top:10px}
+.mb4{background:var(--pink);color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:700;margin-top:10px}
 .mtok{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 10px;border-radius:6px;background:#0f2a18;border:1px solid #238636;font-family:monospace}
-.cp{padding:2px 8px;border-radius:6px}
 .warn2{margin-top:8px;font-size:12px;color:#e3b341}
-.sel{white-space:nowrap}
-.dim{color:#9198a1}
-.hl{outline:2px solid var(--go);outline-offset:1px;box-shadow:0 0 0 5px rgba(255,138,0,.18)}
-.bad2{color:#ff9aa5;font-weight:600}
+.sel{white-space:nowrap}.dim{color:#9198a1}
+.hl{outline:2px solid #FF7BB4;outline-offset:1px;box-shadow:0 0 0 5px rgba(232,69,139,.25)}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1>Auto AAPS</h1></div></header>
-<main class="wrap">
 
-<section id="login">
-  <h2>Přihlášení</h2>
-  <label for="user">GitHub účet</label>
-  <input id="user" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="např. Itsmisanek">
-  <label for="token">Přístupový klíč (token)</label>
-  <input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_…">
-  <button id="loginBtn">Přihlásit</button>
-  <div id="loginMsg"></div>
-  <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
-</section>
+<!-- one SVG logo, used in the bars and on the welcome card -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 108 108">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7BB4"/><stop offset="1" stop-color="#D81B72"/></linearGradient></defs>
+    <rect width="108" height="108" rx="30" fill="url(#lg)"/>
+    <circle cx="54" cy="54" r="29" fill="#fff" fill-opacity=".15"/>
+    <path d="M61.52 33.33A22 22 0 1 1 39.86 37.15" fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M45.6 32.2 41.6 42.9 34.7 35Z" fill="#fff"/>
+    <path d="M54 40s-9 10.5-9 16.5a9 9 0 0 0 18 0C63 50.5 54 40 54 40Z" fill="#fff"/>
+  </symbol>
+</svg>
 
-<!-- Tab 1: overview -->
-<section class="tab" id="tab-prehled" hidden>
-  <div class="facts" id="facts">
-    <div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div>
-    <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
-    <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
-  </div>
-  <div id="forkMsg"></div>
-  <h2>Poslední sestavení</h2>
-  <div id="runList" class="small">Načítám…</div>
-  <a class="btn alt" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
-  <p class="small">Hotové AAPS je na Disku ve složce <b>AAPS / verze</b>. Na dětském telefonu instaluj z aplikace Disk.</p>
-</section>
-
-<!-- Tab 2: manual build -->
-<section class="tab" id="tab-sestavit" hidden>
-  <h2>Sestavit teď</h2>
-  <label for="ver">Verze</label><select id="ver"></select>
-  <label>Co sestavit (můžeš zaškrtnout víc)</label>
-  <div id="variants"></div>
-  <details><summary>Další typy (testovací verze)</summary><div id="variantsMore"></div></details>
-  <button id="runBtn">Spustit sestavení</button>
-  <div id="runMsg"></div>
-</section>
-
-<!-- Tab 3: settings -->
-<section class="tab" id="tab-nastaveni" hidden>
-  <h2>Až vyjde nová verze</h2>
-  <p class="small">O nové verzi AAPS tě aplikace upozorní vždy. Tady nastavíš, jestli ji má i sama sestavit a stáhnout.</p>
-  <label class="chk"><input type="checkbox" id="autoBuild"> Sama sestav a stáhni do telefonu</label>
-  <label>Stáhnout</label>
-  <label class="chk"><input type="checkbox" id="dlClient"> <span>AAPSClient<br><span class="small">sledování dítěte, pro telefon rodiče</span></span></label>
-  <label class="chk"><input type="checkbox" id="dlFull"> <span>AAPS plná verze<br><span class="small">řídí pumpu, pro telefon dítěte</span></span></label>
-  <label>Stahovat přes</label>
-  <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
-  <label class="chk"><input type="radio" name="net" id="netAny" value="any"> Wi-Fi i mobilní data</label>
-
-  <h2 class="gap">Google Disk</h2>
-  <label for="drive">Odkaz na složku AAPS (nepovinné)</label>
-  <input id="drive" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
-  <p class="small">Tlačítko „Otevřít Google Disk“ pak otevře rovnou tuhle složku.</p>
-
-  <h2 class="gap">Účet a aplikace</h2>
-  <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
-  <div class="who"><span>Přihlášen jako <b id="whoName"></b></span><button class="alt" id="logout">Odhlásit</button></div>
-  <p class="small">Verze aplikace <b id="fApp">–</b>. Nová verze aplikace je vždy na Disku v <b>AAPS / AUTO AAPS / auto-aaps.apk</b>. Nainstaluj ji přes starou, přihlášení zůstane.</p>
-</section>
-
-</main>
-
-
-<!-- Picture guide: how to make the GitHub access token. Shown on first start and from Settings. -->
-<div id="guide" hidden>
-  <div class="gwrap">
-    <div class="ghead"><b>Návod: přístupový klíč</b><button class="gx" id="guideClose" aria-label="Zavřít">✕</button></div>
-    <p class="small">Aplikace potřebuje od GitHubu přístupový klíč, aby mohla spouštět sestavení. Vyrobíš ho jednou, trvá to asi 2 minuty. Obrázky ukazují, kam ťuknout (<span class="hlt">oranžově</span>).</p>
-
-    <div class="step"><div class="sn">1</div><div class="sb">
-      <h3>Otevři stránku pro nový klíč</h3>
-      <p>Ťukni na tlačítko. Otevře se GitHub. Když chce přihlásit, přihlas se svým účtem.</p>
-      <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank">Otevřít GitHub: nový klíč</a>
-      <p class="small">Adresa: github.com/settings/personal-access-tokens/new</p>
-    </div></div>
-
-    <div class="step"><div class="sn">2</div><div class="sb">
-      <h3>Název a platnost</h3>
-      <div class="mock">
-        <div class="mt">New fine-grained personal access token</div>
-        <div class="ml">Token name *</div><div class="mi hl">Auto AAPS</div>
-        <div class="ml">Expiration *</div><div class="mi hl sel">No expiration ▾</div>
-      </div>
-      <p><b>Token name:</b> napiš <code>Auto AAPS</code>.<br><b>Expiration:</b> vyber <b>No expiration</b>. Když tam není, dej <b>Custom</b> a datum za rok.</p>
-    </div></div>
-
-    <div class="step"><div class="sn">3</div><div class="sb">
-      <h3>Jen tvůj repozitář AndroidAPS</h3>
-      <div class="mock">
-        <div class="mt">Repository access</div>
-        <div class="mr"><span class="rd"></span>Public repositories</div>
-        <div class="mr"><span class="rd"></span>All repositories</div>
-        <div class="mr hl"><span class="rd on"></span>Only select repositories</div>
-        <div class="mi hl sel">Select repositories ▾ &nbsp;<b>AndroidAPS</b></div>
-      </div>
-      <p>Ťukni na <b>Only select repositories</b>, pak na <b>Select repositories</b> a vyber <b>AndroidAPS</b>.</p>
-    </div></div>
-
-    <div class="step"><div class="sn">4</div><div class="sb">
-      <h3>Oprávnění</h3>
-      <div class="mock">
-        <div class="mt">Permissions</div>
-        <div class="mb2 hl">+ Add permissions</div>
-        <div class="mp hl"><span>Actions</span><span class="sel">Read and write ▾</span></div>
-        <div class="mp hl"><span>Contents</span><span class="sel">Read and write ▾</span></div>
-        <div class="mp hl"><span>Workflows</span><span class="sel">Read and write ▾</span></div>
-        <div class="mp"><span>Metadata</span><span class="dim">Read-only</span></div>
-      </div>
-      <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b>, <b>Contents</b> a <b>Workflows</b>.<br>U všech tří nastav <b>Read and write</b>. Metadata se nastaví samo. Nic jiného neměň.<br><span class="small">Aplikace tím sama připraví tvůj fork: srovná ho s originálem a nahraje do něj automatické sestavení.</span></p>
-    </div></div>
-
-    <div class="step"><div class="sn">5</div><div class="sb">
-      <h3>Vytvoř a zkopíruj klíč</h3>
-      <div class="mock">
-        <div class="mb3 hl">Generate token</div>
-        <div class="mtok"><span>github_pat_11AB…</span><span class="cp hl">⧉</span></div>
-        <div class="warn2">Make sure to copy your token now. You won't be able to see it again!</div>
-      </div>
-      <p>Sjeď dolů a ťukni na zelené <b>Generate token</b>, pak to potvrď. Objeví se dlouhý kód <code>github_pat_…</code>. Ťukni na ikonku <b>kopírovat</b> ⧉ vedle něj.</p>
-      <p class="bad2">⚠️ Kód se ukáže jen jednou. Nefoť ho a nikomu ho neposílej.</p>
-    </div></div>
-
-    <div class="step"><div class="sn">6</div><div class="sb">
-      <h3>Vlož ho sem do aplikace</h3>
-      <div class="mock mine">
-        <div class="ml">GitHub účet</div><div class="mi hl">Itsmisanek</div>
-        <div class="ml">Přístupový klíč (token)</div><div class="mi hl">••••••••••••</div>
-        <div class="mb4">Přihlásit</div>
-      </div>
-      <p>Do <b>GitHub účet</b> napiš své jméno na GitHubu. Do <b>Přístupový klíč</b> podrž prst a dej <b>Vložit</b>. Ťukni <b>Přihlásit</b>.</p>
-    </div></div>
-
-    <button id="guideDone">Rozumím, jdu na to</button>
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <div class="page">
+    <div class="card welcome">
+      <svg class="logo"><use href="#logo"/></svg>
+      <h2>Auto AAPS</h2>
+      <p class="small">Nová verze AAPS se sama sestaví, stáhne a nabídne k instalaci.</p>
+    </div>
+    <div class="card">
+      <h2>Přihlášení ke GitHubu</h2>
+      <label for="user">GitHub účet</label>
+      <input id="user" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="např. Itsmisanek">
+      <label for="token">Přístupový klíč</label>
+      <input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_…">
+      <button id="loginBtn">Přihlásit</button>
+      <div id="loginMsg"></div>
+      <button class="ghost" data-guide>Jak získat přístupový klíč?</button>
+    </div>
   </div>
 </div>
-<nav id="nav" hidden>
-  <button data-tab="prehled"><span class="ico">◉</span>Přehled</button>
-  <button data-tab="sestavit"><span class="ico">▶</span>Sestavit</button>
-  <button data-tab="nastaveni"><span class="ico">⚙</span>Nastavení</button>
-</nav>
+
+<!-- ============ HOME ============ -->
+<div id="home" hidden>
+  <div class="bar">
+    <svg class="logo"><use href="#logo"/></svg>
+    <h1>Auto AAPS<small id="whoBar"></small></h1>
+    <button class="iconbtn" id="openSettings" aria-label="Nastavení">⚙</button>
+  </div>
+  <div class="page">
+
+    <div class="card hero" id="hero">
+      <div class="ring"><div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div></div>
+      <h2 id="heroTitle">Načítám…</h2>
+      <p class="small" id="heroText"></p>
+      <button class="big" id="updateBtn">Aktualizovat teď</button>
+      <div class="chips">
+        <span class="chip" id="fDl">Staženo: zatím nic</span>
+        <span class="chip" id="fFork">Fork: kontroluji…</span>
+      </div>
+      <div id="updateMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Průběh sestavení</h2>
+      <ul class="tl" id="runList"><li class="small">Načítám…</li></ul>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Sestavit jinou verzi</summary>
+        <label for="ver">Verze</label><select id="ver"></select>
+        <label>Co sestavit</label>
+        <div id="variants"></div>
+        <details><summary>Testovací typy</summary><div id="variantsMore"></div></details>
+        <button class="line" id="runBtn">Spustit sestavení</button>
+        <div id="runMsg"></div>
+        <p class="small">Tohle sestavení jde jen na Google Disk (pokud ho máš propojený). Do telefonu se samo stáhne nejnovější verze přes velké tlačítko nahoře.</p>
+      </details>
+    </div>
+
+    <a class="btn ghost" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div class="sheet" id="settings" hidden>
+  <div class="bar">
+    <svg class="logo"><use href="#logo"/></svg>
+    <h1>Nastavení</h1>
+    <button class="iconbtn" id="closeSettings" aria-label="Zavřít">✕</button>
+  </div>
+  <div class="page">
+    <div class="card">
+      <h2>Automatika</h2>
+      <div class="row"><div class="t"><h3>Sama sestavit a stáhnout</h3><span class="small">Když vyjde nová verze AAPS. O nové verzi tě aplikace upozorní vždy.</span></div><input class="sw" type="checkbox" id="autoBuild"></div>
+      <div class="row"><div class="t"><h3>AAPS</h3><span class="small">plná verze, řídí pumpu</span></div><input class="sw" type="checkbox" id="dlFull"></div>
+      <div class="row"><div class="t"><h3>AAPSClient</h3><span class="small">sledování, pro telefon rodiče</span></div><input class="sw" type="checkbox" id="dlClient"></div>
+      <label>Stahovat přes</label>
+      <div class="seg">
+        <label><input type="radio" name="net" id="netWifi" value="wifi">Jen Wi-Fi</label>
+        <label><input type="radio" name="net" id="netAny" value="any">Wi-Fi i data</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Google Disk <span class="small">(nepovinné)</span></h2>
+      <label for="drive">Odkaz na složku AAPS</label>
+      <input id="drive" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
+      <p class="small">Tlačítko „Otevřít Google Disk“ pak otevře rovnou tuhle složku.</p>
+    </div>
+
+    <div class="card">
+      <h2>Účet</h2>
+      <p>Přihlášen jako <b id="whoName"></b></p>
+      <button class="ghost" data-guide>Návod: přístupový klíč</button>
+      <button class="line" id="prepBtn">Znovu připravit můj fork</button>
+      <button class="line" id="logout">Odhlásit</button>
+      <p class="small">Verze aplikace <b id="fApp">–</b>. Nová verze aplikace je na Disku v <b>AAPS / AUTO AAPS / auto-aaps.apk</b>. Nainstaluj ji přes starou, přihlášení zůstane.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ GUIDE: how to make the GitHub access token ============ -->
+<div class="sheet" id="guide" hidden>
+  <div class="bar">
+    <svg class="logo"><use href="#logo"/></svg>
+    <h1>Přístupový klíč</h1>
+    <button class="iconbtn" id="guideClose" aria-label="Zavřít">✕</button>
+  </div>
+  <div class="page">
+    <div class="card">
+      <p class="small" style="margin:0">Aplikace potřebuje od GitHubu přístupový klíč. Vyrobíš ho jednou, trvá to asi 2 minuty. Obrázky ukazují, kam ťuknout (<span class="hlt">růžově</span>).</p>
+      <ol class="steps">
+        <li>
+          <h3>Otevři stránku pro nový klíč</h3>
+          <p>Ťukni na tlačítko. Otevře se GitHub. Když chce přihlásit, přihlas se svým účtem.</p>
+          <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank">Otevřít GitHub: nový klíč</a>
+          <p class="small">Adresa: github.com/settings/personal-access-tokens/new</p>
+        </li>
+        <li>
+          <h3>Název a platnost</h3>
+          <div class="mock">
+            <div class="mt">New fine-grained personal access token</div>
+            <div class="ml">Token name *</div><div class="mi hl">Auto AAPS</div>
+            <div class="ml">Expiration *</div><div class="mi hl sel">No expiration ▾</div>
+          </div>
+          <p><b>Token name:</b> napiš <code>Auto AAPS</code>.<br><b>Expiration:</b> vyber <b>No expiration</b>. Když tam není, dej <b>Custom</b> a datum za rok.</p>
+        </li>
+        <li>
+          <h3>Jen tvůj repozitář AndroidAPS</h3>
+          <div class="mock">
+            <div class="mt">Repository access</div>
+            <div class="mr"><span class="rd"></span>Public repositories</div>
+            <div class="mr"><span class="rd"></span>All repositories</div>
+            <div class="mr hl"><span class="rd on"></span>Only select repositories</div>
+            <div class="mi hl sel">Select repositories ▾ &nbsp;<b>AndroidAPS</b></div>
+          </div>
+          <p>Ťukni na <b>Only select repositories</b>, pak na <b>Select repositories</b> a vyber <b>AndroidAPS</b>.</p>
+        </li>
+        <li>
+          <h3>Oprávnění</h3>
+          <div class="mock">
+            <div class="mt">Permissions</div>
+            <div class="mb2 hl">+ Add permissions</div>
+            <div class="mp hl"><span>Actions</span><span class="sel">Read and write ▾</span></div>
+            <div class="mp hl"><span>Contents</span><span class="sel">Read and write ▾</span></div>
+            <div class="mp hl"><span>Workflows</span><span class="sel">Read and write ▾</span></div>
+            <div class="mp"><span>Metadata</span><span class="dim">Read-only</span></div>
+          </div>
+          <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b>, <b>Contents</b> a <b>Workflows</b>. U všech tří nastav <b>Read and write</b>. Metadata se nastaví samo. Nic jiného neměň.</p>
+          <p class="small">Aplikace tím sama připraví tvůj fork: srovná ho s originálem a nahraje do něj automatické sestavení.</p>
+        </li>
+        <li>
+          <h3>Vytvoř a zkopíruj klíč</h3>
+          <div class="mock">
+            <div class="mb3 hl">Generate token</div>
+            <div class="mtok"><span>github_pat_11AB…</span><span class="hl">⧉</span></div>
+            <div class="warn2">Make sure to copy your token now. You won't be able to see it again!</div>
+          </div>
+          <p>Sjeď dolů a ťukni na zelené <b>Generate token</b>, pak to potvrď. Objeví se dlouhý kód <code>github_pat_…</code>. Ťukni na ikonku <b>kopírovat</b> ⧉ vedle něj.</p>
+          <p class="bad2">⚠️ Kód se ukáže jen jednou. Nefoť ho a nikomu ho neposílej.</p>
+        </li>
+        <li>
+          <h3>Vlož ho sem do aplikace</h3>
+          <div class="mock mine">
+            <div class="ml">GitHub účet</div><div class="mi hl">Itsmisanek</div>
+            <div class="ml">Přístupový klíč</div><div class="mi hl">••••••••••••</div>
+            <div class="mb4">Přihlásit</div>
+          </div>
+          <p>Do <b>GitHub účet</b> napiš své jméno na GitHubu. Do <b>Přístupový klíč</b> podrž prst a dej <b>Vložit</b>. Ťukni <b>Přihlásit</b>.</p>
+        </li>
+      </ol>
+      <button id="guideDone">Rozumím, jdu na to</button>
+    </div>
+  </div>
+</div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
-const REPO="AndroidAPS",WF="aaps-ci.yml";
+const REPO="AndroidAPS",WF="aaps-ci.yml",AUTO_WF="aaps-auto-update.yml";
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let user=store.get("user")||"",token=store.get("token")||"",branch="master",timer=null;
+let user=store.get("user")||"",token=store.get("token")||"",branch="master",timer=null,latestTag="";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=(el,text,err)=>{$(el).innerHTML=text?`<div class="msg${err?" err":""}">${esc(text)}</div>`:""};
+const hasNative=n=>!!(window.AapsNative&&AapsNative[n]);
 
 async function gh(path,opt={}){
   const r=await fetch("https://api.github.com"+path,{...opt,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28",...(opt.body?{"Content-Type":"application/json"}:{})}});
@@ -252,6 +336,7 @@ async function gh(path,opt={}){
   return j;
 }
 
+// Reads the version and variant lists from the AAPS CI workflow of the fork.
 function parseOptions(yml,key){
   const lines=yml.split("\n");let i=lines.findIndex(l=>l.trim()===key+":");if(i<0)return null;
   const ind=lines[i].search(/\S/);let def=null,opts=[],inOpts=false;
@@ -268,6 +353,11 @@ function parseOptions(yml,key){
 }
 const fill=(sel,o,saved)=>{$(sel).innerHTML=o.opts.map(v=>`<option>${esc(v)}</option>`).join("");$(sel).value=o.opts.includes(saved)?saved:(o.def||o.opts[0])};
 
+function showScreen(name){
+  $("login").hidden=name!=="login";$("home").hidden=name==="login";
+  window.scrollTo(0,0);
+}
+
 async function login(){
   user=$("user").value.trim().replace(/^@/,"");token=$("token").value.trim();
   if(!user||!token){say("loginMsg","Vyplň účet i klíč.",1);return}
@@ -280,54 +370,70 @@ async function login(){
     if(!v||!b||!v.opts.length)throw new Error("V AAPS CI jsem nenašel seznam verzí.");
     fill("ver",v,store.get("ver"));fillVariants(b);
     store.set("user",user);store.set("token",token);
-    $("whoName").textContent=user;
-    $("login").hidden=true;$("nav").hidden=false;showTab(store.get("tab")||"prehled");
+    $("whoName").textContent=user;$("whoBar").textContent="@"+user;
+    showScreen("home");
     pushNative();say("loginMsg","");prepareFork();
-    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>showFacts(r.tag_name)).catch(()=>{});
+    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>{latestTag=r.tag_name;showFacts(r.tag_name)}).catch(()=>showFacts(""));
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
   }catch(e){
     say("loginMsg",e.status===401?"Klíč nefunguje. Zkontroluj, že je celý a nevypršel.":e.status===404?`Nenašel jsem ${user}/${REPO} s AAPS CI, nebo k němu klíč nemá přístup.`:"Chyba: "+e.message,1);
   }finally{$("loginBtn").disabled=false}
 }
 
-const VLABEL={fullRelease:["AAPS plná verze","řídí pumpu, telefon dítěte"],aapsclientRelease:["AAPSClient","sledování, telefon rodiče"],aapsclient2Release:["AAPSClient 2","sledování, druhý rodič"],pumpcontrolRelease:["PumpControl","jen ovládání pumpy, bez smyčky"]};
+const VLABEL={fullRelease:["AAPS","plná verze, řídí pumpu"],aapsclientRelease:["AAPSClient","sledování, telefon rodiče"],aapsclient2Release:["AAPSClient 2","sledování, druhý rodič"],pumpcontrolRelease:["PumpControl","jen ovládání pumpy, bez smyčky"]};
 function fillVariants(b){
   let saved=[];try{saved=JSON.parse(store.get("variants")||"[]")}catch(e){}
   if(!saved.length)saved=[store.get("variant")||b.def||"fullRelease"];
   const box=v=>{const l=VLABEL[v]||[v.replace(/Debug$/,"")+" (testovací)","ladicí verze, běžně nepotřebuješ"];
-    return `<label class="chk"><input type="checkbox" value="${esc(v)}"${saved.includes(v)?" checked":""}> <span>${esc(l[0])}<br><span class="small">${esc(l[1])} · ${esc(v)}</span></span></label>`};
+    return `<label class="opt"><input type="checkbox" value="${esc(v)}"${saved.includes(v)?" checked":""}><span><b>${esc(l[0])}</b><span class="small">${esc(l[1])} · ${esc(v)}</span></span></label>`};
   $("variants").innerHTML=b.opts.filter(v=>!/Debug$/.test(v)).map(box).join("");
   $("variantsMore").innerHTML=b.opts.filter(v=>/Debug$/.test(v)).map(box).join("");
   document.querySelectorAll("#variants input,#variantsMore input").forEach(i=>i.onchange=()=>say("runMsg",""));
 }
 const pickedVariants=()=>[...document.querySelectorAll("#variants input:checked,#variantsMore input:checked")].map(i=>i.value);
+
+// Advanced: build any version and type with AAPS CI (goes to Google Drive).
 async function run(){
   $("runBtn").disabled=true;say("runMsg","Spouštím…");
   const vs=pickedVariants();
   if(!vs.length){say("runMsg","Zaškrtni aspoň jeden typ.",1);$("runBtn").disabled=false;return}
   store.set("ver",$("ver").value);store.set("variants",JSON.stringify(vs));
   try{
-    // One run per type. GitHub runs them side by side.
     for(const v of vs)await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{tagName:$("ver").value,buildVariant:v}})});
-    say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut, stav uvidíš v Přehledu.`);
+    say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut.`);
     setTimeout(loadRuns,4000);
   }catch(e){
     say("runMsg",e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write.":"Nepodařilo se spustit: "+e.message,1);
   }finally{$("runBtn").disabled=false}
 }
 
+// The one big button: build the newest version (only what is missing), download it, offer install.
+async function updateNow(){
+  const a=autoGet();
+  if(!a.dl.length){say("updateMsg","V Nastavení zapni, co chceš stahovat (AAPS nebo AAPSClient).",1);return}
+  $("updateBtn").disabled=true;say("updateMsg","Spouštím…");
+  try{
+    await gh(`/repos/${user}/${REPO}/actions/workflows/${AUTO_WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch})});
+    if(latestTag&&hasNative("startDownload"))AapsNative.startDownload(latestTag);
+    say("updateMsg",`Hotovo, sestavuje se ${latestTag||"nejnovější verze"}. Trvá asi 15–30 minut, pak přijde oznámení „ťukni pro instalaci“${a.wifiOnly?" (stahuje se jen přes Wi-Fi)":""}.`);
+    setTimeout(loadRuns,4000);
+  }catch(e){
+    say("updateMsg",e.status===404?"Ve forku chybí automatické sestavení. V Nastavení ťukni na „Znovu připravit můj fork“.":e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write.":"Nepodařilo se spustit: "+e.message,1);
+  }finally{$("updateBtn").disabled=false}
+}
+
 async function loadRuns(){
   try{
     const j=await gh(`/repos/${user}/${REPO}/actions/runs?per_page=30`);
-    // Only the AAPS builds matter here, not tests or helper workflows.
-    j.workflow_runs=j.workflow_runs.filter(r=>r.name==="AAPS CI"||r.name==="AAPS Auto Update").slice(0,6);
+    const runs=j.workflow_runs.filter(r=>r.name==="AAPS CI"||r.name==="AAPS Auto Update").slice(0,6);
     const fmt=d=>new Date(d).toLocaleString("cs-CZ",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
-    $("runList").innerHTML=j.workflow_runs.length?j.workflow_runs.map(r=>{
+    $("runList").innerHTML=runs.length?runs.map(r=>{
       const c=r.status!=="completed"?"wait":r.conclusion==="success"?"ok":"bad";
-      const s=r.status!=="completed"?"běží":r.conclusion==="success"?"hotovo":"selhalo";
-      return `<a class="run r-${c}" href="${esc(r.html_url)}" target="_blank"><span class="dot ${c}"></span><span><b>${esc(r.name)}</b> · ${s}<br>${esc(fmt(r.created_at))} · #${esc(r.run_number)}</span></a>`;
-    }).join(""):"Zatím žádné sestavení.";
-  }catch(e){$("runList").textContent="Stav se nepodařilo načíst: "+e.message}
+      const s=r.status!=="completed"?"běží":r.conclusion==="success"?"hotovo":"chyba";
+      const n=r.name==="AAPS Auto Update"?"Automatické":"Ruční";
+      return `<li><a href="${esc(r.html_url)}" target="_blank"><span class="dot d-${c}"></span><span><b>${n} sestavení</b><br><span class="small">${esc(fmt(r.created_at))} · #${esc(r.run_number)}</span></span><span class="st s-${c}">${s}</span></a></li>`;
+    }).join(""):`<li class="small">Zatím žádné sestavení.</li>`;
+  }catch(e){$("runList").innerHTML=`<li class="small">Stav se nepodařilo načíst: ${esc(e.message)}</li>`}
 }
 
 const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wifiOnly:!$("netAny").checked});
@@ -336,39 +442,36 @@ function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{
 if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
 $("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$(a.wifiOnly?"netWifi":"netAny").checked=true;}
 ["autoBuild","dlFull","dlClient","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
-// A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
 $("ver").addEventListener("change",()=>say("runMsg",""));
-// Header facts come from the app (AapsNative.info); in a plain browser they stay hidden.
+
+// Status card: newest AAPS, last download on this phone (from the app, AapsNative.info).
 function showFacts(latest){
-  let i=null;try{i=window.AapsNative&&JSON.parse(AapsNative.info())}catch(e){}
-  if(!i&&!latest)return;
-  $("facts").hidden=false;i=i||{};
+  let i={};try{i=(window.AapsNative&&JSON.parse(AapsNative.info()))||{}}catch(e){}
   latest=latest||i.lastSeen||"";
   if(i.app)$("fApp").textContent=i.app;
-  if(latest)$("fLatest").textContent=latest;
+  $("fLatest").textContent=latest||"–";
   const dlTag=(i.lastDl||"").split(" ")[0];
-  if(i.lastDl)$("fDl").textContent=i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):"");
-  const newer=latest&&dlTag&&latest!==dlTag;
-  $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
+  $("fDl").textContent=i.lastDl?"Staženo: "+i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):""):"Staženo: zatím nic";
+  const fresh=latest&&dlTag===latest,isNew=latest&&dlTag&&dlTag!==latest;
+  $("hero").classList.toggle("isnew",!!isNew);
+  $("heroTitle").textContent=!latest?"Auto AAPS":fresh?"Máš nejnovější verzi":isNew?"Je tu nová verze "+latest:"Nejnovější je "+latest;
+  $("heroText").textContent=fresh?"Až vyjde další, aplikace ji sama sestaví a stáhne.":"Ťukni na tlačítko, aplikace ji sestaví a stáhne do telefonu.";
 }
-showFacts("");
+
 // Fork setup runs in the app (ForkSetup.java): sync fork + "AAPS Auto Update" workflow.
 function prepareFork(){
-  if(!(window.AapsNative&&AapsNative.prepareFork))return;
-  say("forkMsg","Připravuji tvůj fork na GitHubu…");
-  try{AapsNative.prepareFork(user,token)}catch(e){say("forkMsg","Fork se nepodařilo připravit: "+e.message,1)}
+  if(!hasNative("prepareFork")){$("fFork").textContent="Fork: –";return}
+  $("fFork").className="chip";$("fFork").textContent="Fork: připravuji…";
+  try{AapsNative.prepareFork(user,token)}catch(e){$("fFork").className="chip bad";$("fFork").textContent="Fork: chyba"}
 }
 window.onForkReady=j=>{let r={};try{r=JSON.parse(j)}catch(e){}
-  say("forkMsg",r.ok?(r.message||"Fork je připravený."):("Fork není připravený: "+(r.message||"neznámá chyba")),!r.ok);
-  if(r.ok)setTimeout(()=>{if(/^Fork je připravený\.$/.test(r.message||""))say("forkMsg","")},8000);};
-function showTab(name){
-  document.querySelectorAll(".tab").forEach(t=>t.hidden=t.id!=="tab-"+name);
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
-  store.set("tab",name);window.scrollTo(0,0);
-}
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-$("loginBtn").onclick=login;$("runBtn").onclick=run;
-$("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("nav").hidden=true;document.querySelectorAll(".tab").forEach(t=>t.hidden=true);clearInterval(timer);$("token").value="";$("login").hidden=false};
+  $("fFork").className="chip "+(r.ok?"ok":"bad");$("fFork").textContent=r.ok?"Fork připravený ✓":"Fork: něco chybí";
+  if(!r.ok||(r.message&&r.message!=="Fork je připravený."))say("updateMsg",r.message||"Fork se nepodařilo připravit.",!r.ok);};
+
+$("loginBtn").onclick=login;$("runBtn").onclick=run;$("updateBtn").onclick=updateNow;$("prepBtn").onclick=()=>{$("settings").hidden=true;prepareFork()};
+$("openSettings").onclick=()=>{$("settings").hidden=false;$("settings").scrollTop=0};
+$("closeSettings").onclick=()=>{$("settings").hidden=true};
+$("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("settings").hidden=true;clearInterval(timer);$("token").value="";showScreen("login")};
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
 $("drive").value=store.get("drive")||"";$("drive").oninput=driveSet;driveSet();
 $("user").value=user;$("token").value=token;

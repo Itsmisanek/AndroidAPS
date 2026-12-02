@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -35,10 +36,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.parseColor("#2a1640"));
-        getWindow().setNavigationBarColor(Color.parseColor("#2a1640"));
+        getWindow().setStatusBarColor(Color.parseColor("#C2185B"));
+        getWindow().setNavigationBarColor(Color.parseColor("#FFF5F9"));
+        // light navigation bar needs dark buttons (Android 8+)
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#170d22"));
+        web.setBackgroundColor(Color.parseColor("#FFF5F9"));
         setContentView(web);
 
         WebSettings s = web.getSettings();
@@ -116,6 +119,15 @@ public class MainActivity extends Activity {
                 web.post(() -> web.evaluateJavascript(
                         "window.onForkReady&&window.onForkReady(" + JSONObject.quote(json) + ")", null));
             }).start();
+        }
+
+        /**
+         * The one big button: the page has started "AAPS Auto Update" for this version,
+         * so wait for its APKs and offer them for install (same as the automatic path).
+         */
+        @JavascriptInterface
+        public void startDownload(String tag) {
+            if (tag != null && tag.matches("[0-9][0-9.]*")) DownloadJob.start(MainActivity.this, tag);
         }
 
         @JavascriptInterface
