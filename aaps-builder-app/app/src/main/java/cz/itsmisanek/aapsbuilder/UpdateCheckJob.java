@@ -68,6 +68,10 @@ public class UpdateCheckJob extends JobService {
     /** Returns false when the check could not run (no network etc.). */
     static synchronized boolean check(Context context) {
         checkToken(context);
+        try {
+            SelfUpdate.check(context, true); // a new version of this app itself
+        } catch (RuntimeException ignored) {
+        }
         String latest = fetchLatestTag();
         SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
         if (latest == null) {

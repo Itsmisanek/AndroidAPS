@@ -272,7 +272,15 @@ code{background:var(--pinkSoft);color:var(--pinkDeep);padding:1px 7px;border-rad
       <button class="ghost" data-guide>Návod: přístupový klíč</button>
       <button class="line" id="prepBtn">Znovu připravit můj fork</button>
       <button class="line" id="logout">Odhlásit</button>
-      <p class="small">Verze aplikace <b id="fApp">–</b>. Nová verze aplikace je na Disku v <b>AAPS / AUTO AAPS / auto-aaps.apk</b>. Nainstaluj ji přes starou, přihlášení zůstane.</p>
+    </div>
+
+    <div class="card">
+      <h2>Aktualizace aplikace</h2>
+      <p>Verze aplikace <b id="fApp">–</b></p>
+      <p class="small" id="selfMsg">Aplikace sama hledá svoji novou verzi každých 6 hodin a dá vědět upozorněním.</p>
+      <button class="line" id="selfCheckBtn">Zkontrolovat aktualizaci</button>
+      <button id="selfInstallBtn" hidden>Nainstalovat novou verzi</button>
+      <p class="small">Nová verze se nainstaluje přes starou, přihlášení zůstane. Je i na Disku v <b>AAPS / AUTO AAPS / auto-aaps.apk</b>.</p>
     </div>
   </div>
 </div>
@@ -552,6 +560,16 @@ $("user").value=user;$("token").value=token;
 function openGuide(){$("guide").hidden=false;$("guide").scrollTop=0}
 function closeGuide(){$("guide").hidden=true;store.set("guideSeen","1")}
 document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=openGuide);
+// Update of this app itself (SelfUpdate.java). Only inside the app, not in a plain browser.
+$("selfCheckBtn").onclick=()=>{
+  if(!window.AapsNative||!AapsNative.selfCheck){$("selfMsg").textContent="Funguje jen v aplikaci.";return}
+  $("selfCheckBtn").disabled=true;$("selfMsg").textContent="Hledám novou verzi…";
+  setTimeout(()=>{let r={state:"error"};try{r=JSON.parse(AapsNative.selfCheck())}catch(e){}
+    $("selfCheckBtn").disabled=false;$("selfInstallBtn").hidden=r.state!=="ready";
+    $("selfMsg").textContent={ready:"Je připravená nová verze "+r.version+". Ťukni na Nainstalovat.",none:"Máš nejnovější verzi.",nowf:"Ve tvém forku není sestavení aplikace (Auto AAPS App), aktualizuj ji z Disku.",nologin:"Nejdřív se přihlas.",error:"Nepodařilo se zjistit nebo stáhnout. Zkus to znovu později."}[r.state]||"";
+    if(r.state==="ready")$("selfInstallBtn").textContent="Nainstalovat verzi "+r.version;
+  },50)};
+$("selfInstallBtn").onclick=()=>{try{AapsNative.selfInstall()}catch(e){}};
 $("guideClose").onclick=closeGuide;$("guideDone").onclick=closeGuide;
 // First start: nobody is logged in yet, so show the guide straight away.
 if(!(user&&token)&&!store.get("guideSeen"))openGuide();

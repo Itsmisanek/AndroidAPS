@@ -241,6 +241,28 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Looks for a new version of this app (network, runs on the bridge thread). Returns JSON. */
+        @JavascriptInterface
+        public String selfCheck() {
+            return SelfUpdate.check(MainActivity.this, false).toString();
+        }
+
+        /** Opens the installer for the downloaded new version of this app. */
+        @JavascriptInterface
+        public void selfInstall() {
+            runOnUiThread(() -> {
+                if (!SelfUpdate.ready(MainActivity.this)) return;
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    openInstallSettings();
+                    return;
+                }
+                try {
+                    startActivity(SelfUpdate.installIntent());
+                } catch (ActivityNotFoundException ignored) {
+                }
+            });
+        }
+
         @JavascriptInterface
         public void clear() {
             Settings.clearToken(MainActivity.this);
