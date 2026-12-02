@@ -2,7 +2,7 @@ name: AAPS Builder App
 
 # Builds the "AAPS Builder" Android app from aaps-builder-app/, signs it with
 # the same key as AAPS (KEYSTORE_SET) and puts it on Google Drive, always at
-# AAPS/AAPS Builder/aaps-builder.apk, replacing the previous version.
+# AAPS/AUTO AAPS/aaps-builder.apk, replacing the previous version.
 
 on:
   workflow_dispatch:
@@ -94,7 +94,7 @@ jobs:
           name: aaps-builder
           path: aaps-builder.apk
 
-      - name: Upload to Google Drive (AAPS/AAPS Builder/aaps-builder.apk)
+      - name: Upload to Google Drive (AAPS/AUTO AAPS/aaps-builder.apk)
         run: |
           set -e
           API=https://www.googleapis.com/drive/v3/files
@@ -113,7 +113,7 @@ jobs:
             echo "$ID"
           }
           AAPS=$(folder "AAPS" "")
-          APP=$(folder "AAPS Builder" "$AAPS")
+          APP=$(folder "AUTO AAPS" "$AAPS")
           OLD=$(curl -s -H "$AUTH" "$API?q=$(q "name='aaps-builder.apk' and '$APP' in parents and trashed=false")&fields=files(id)" | jq -r '.files[0].id')
           if [ -n "$OLD" ] && [ "$OLD" != "null" ]; then
             # Update the same file in place, so its Drive link never changes.
@@ -130,4 +130,4 @@ jobs:
           if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
             echo "❌ Upload failed ($CODE)"; cat /tmp/r.json; exit 1
           fi
-          echo "✅ AAPS/AAPS Builder/aaps-builder.apk updated (version 1.0.${{ github.run_number }})."
+          echo "✅ AAPS/AUTO AAPS/aaps-builder.apk updated (version 1.0.${{ github.run_number }})."
