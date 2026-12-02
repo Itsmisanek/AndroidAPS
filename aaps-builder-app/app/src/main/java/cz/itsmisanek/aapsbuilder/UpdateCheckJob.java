@@ -116,6 +116,11 @@ public class UpdateCheckJob extends JobService {
         }
     }
 
+    /** The newest AAPS version this app has seen, or "" before the first check. */
+    static String lastSeen(Context context) {
+        return context.getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LAST, "");
+    }
+
     private static String fetchLatestTag() {
         String json = GitHub.get("/repos/nightscout/AndroidAPS/releases/latest", null);
         if (json == null) return null;

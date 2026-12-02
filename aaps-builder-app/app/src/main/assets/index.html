@@ -13,6 +13,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans
 header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 22px) 0 18px;border-bottom:3px solid var(--go)}
 h1{font-size:32px;line-height:1.1;margin:0 0 4px;letter-spacing:-.02em}
 header p{margin:0;color:var(--lime)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:14px;font-size:14px}
+.facts div{display:flex;flex-direction:column;min-width:0}
+.facts span{color:var(--mute)}
+.facts b{color:var(--ink);font-weight:600}
+.facts .new{color:#3fb950}
 section{border-bottom:1px solid var(--line);padding:18px 0}
 h2{font-size:20px;margin:0 0 10px}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
@@ -41,7 +46,14 @@ a{color:var(--lime)}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1>AAPS Builder</h1><p>Sestavení AAPS z GitHubu jedním ťuknutím</p></div></header>
+<header><div class="wrap"><h1>AAPS Builder</h1><p>Sestavení AAPS z GitHubu jedním ťuknutím</p>
+  <div class="facts" id="facts" hidden>
+    <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
+    <div id="fNewRow" hidden><span>Nová verze</span><b id="fNew" class="new"></b></div>
+    <div><span>Nejnovější vydaná</span><b id="fLatest">–</b></div>
+    <div><span>Verze aplikace</span><b id="fApp">–</b></div>
+  </div>
+</div></header>
 <main class="wrap">
 
 <section id="login">
@@ -71,7 +83,6 @@ a{color:var(--lime)}
   <label>Co sestavit (můžeš zaškrtnout víc, sestaví se všechny)</label>
   <div id="variants"></div>
   <details><summary>Další typy (testovací verze)</summary><div id="variantsMore"></div></details>
-  <p class="small" id="latest"></p>
   <button id="runBtn">Spustit sestavení</button>
   <div id="runMsg"></div>
 </section>
@@ -152,7 +163,7 @@ async function login(){
     $("whoName").textContent=user;
     $("login").hidden=true;$("build").hidden=false;$("runs").hidden=false;$("auto").hidden=false;
     pushNative();say("loginMsg","");
-    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>{$("latest").textContent="Nejnovější vydaná verze AAPS: "+r.tag_name+". O nové verzi tě aplikace upozorní."}).catch(()=>{});
+    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>showFacts(r.tag_name)).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
   }catch(e){
     say("loginMsg",e.status===401?"Klíč nefunguje. Zkontroluj, že je celý a nevypršel.":e.status===404?`Nenašel jsem ${user}/${REPO} s AAPS CI, nebo k němu klíč nemá přístup.`:"Chyba: "+e.message,1);
@@ -207,6 +218,20 @@ $("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullReleas
 ["autoBuild","dlFull","dlClient","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
 // A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
 $("ver").addEventListener("change",()=>say("runMsg",""));
+// Header facts come from the app (AapsNative.info); in a plain browser they stay hidden.
+function showFacts(latest){
+  let i=null;try{i=window.AapsNative&&JSON.parse(AapsNative.info())}catch(e){}
+  if(!i&&!latest)return;
+  $("facts").hidden=false;i=i||{};
+  latest=latest||i.lastSeen||"";
+  if(i.app)$("fApp").textContent=i.app;
+  if(latest)$("fLatest").textContent=latest;
+  const dlTag=(i.lastDl||"").split(" ")[0];
+  if(i.lastDl)$("fDl").textContent=i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):"");
+  const newer=latest&&dlTag&&latest!==dlTag;
+  $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
+}
+showFacts("");
 $("loginBtn").onclick=login;$("runBtn").onclick=run;
 $("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("auto").hidden=true;clearInterval(timer);$("token").value="";$("login").hidden=false;$("build").hidden=true;$("runs").hidden=true};
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};

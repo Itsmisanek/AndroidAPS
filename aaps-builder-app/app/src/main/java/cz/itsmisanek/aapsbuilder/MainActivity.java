@@ -3,6 +3,7 @@ package cz.itsmisanek.aapsbuilder;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -13,6 +14,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -79,6 +83,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void save(String user, String token, boolean autoBuild, String variants, boolean wifiOnly) {
             Settings.save(MainActivity.this, user, token, autoBuild, variants, wifiOnly);
+        }
+
+        /** Facts for the page header: app version, last downloaded AAPS, newest AAPS seen. */
+        @JavascriptInterface
+        public String info() {
+            String app = "?";
+            try {
+                app = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+            SharedPreferences p = getSharedPreferences("info", MODE_PRIVATE);
+            JSONObject o = new JSONObject();
+            try {
+                o.put("app", app);
+                o.put("lastDl", p.getString("last_dl", ""));
+                o.put("lastDlTime", p.getLong("last_dl_time", 0));
+                o.put("lastSeen", UpdateCheckJob.lastSeen(MainActivity.this));
+            } catch (JSONException ignored) {
+            }
+            return o.toString();
         }
 
         @JavascriptInterface

@@ -89,6 +89,10 @@ public class DownloadJob extends JobService {
                 String url = findArtifact(s, "aaps-" + tag + "-" + variant);
                 if (url != null && download(context, url, s.token, variant)) {
                     done.add(variant);
+                    context.getSharedPreferences("info", MODE_PRIVATE).edit()
+                            .putString("last_dl", tag + " (" + Settings.label(variant) + ")")
+                            .putLong("last_dl_time", System.currentTimeMillis())
+                            .apply();
                     prefs.edit().putStringSet("done", done).apply();
                     Intent install = new Intent(Intent.ACTION_VIEW)
                             .setDataAndType(ApkProvider.apkUri(variant), ApkProvider.MIME)
