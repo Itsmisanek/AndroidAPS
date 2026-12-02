@@ -90,6 +90,11 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
 .dim{color:#9198a1}
 .hl{outline:2px solid var(--go);outline-offset:1px;box-shadow:0 0 0 5px rgba(255,138,0,.18)}
 .bad2{color:#ff9aa5;font-weight:600}
+.ready{background:var(--card);border:2px solid var(--go);border-radius:14px;padding:14px;margin:14px 0}
+.ready h2{margin:0 0 4px}
+#readyPop{position:fixed;inset:0;z-index:20;background:rgba(10,4,16,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#readyPop>div{width:100%;max-width:560px;background:var(--card);border:2px solid var(--go);border-radius:16px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#readyPop h2{margin:0 0 4px}
 </style>
 </head>
 <body>
@@ -107,12 +112,25 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
 </section>
 
+<!-- Shown when a new download is ready: install straight away, or pick the variant. -->
+<div id="readyPop" hidden><div>
+  <h2>Nová verze AAPS je stažená</h2>
+  <p class="small" id="readyPopText">Vyber, kterou nainstalovat.</p>
+  <div id="readyPopList"></div>
+  <button class="alt" id="readyLater">Později</button>
+</div></div>
+
 <!-- Tab 1: overview -->
 <section class="tab" id="tab-prehled" hidden>
   <div class="facts" id="facts">
     <div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div>
     <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
     <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
+  </div>
+  <div id="readyCard" class="ready" hidden>
+    <h2>Staženo, připraveno k instalaci</h2>
+    <div id="readyList"></div>
+    <button class="alt" id="readyClear">Hotovo, skrýt a smazat stažené</button>
   </div>
   <h2>Poslední sestavení</h2>
   <div id="runList" class="small">Načítám…</div>
@@ -356,6 +374,22 @@ function showFacts(latest){
   $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
 }
 showFacts("");
+// Downloaded APKs ready to install (DownloadJob). New ones pop up once, all stay listed in Přehled.
+function showReady(pop){
+  let list=[];try{list=window.AapsNative&&AapsNative.readyList?JSON.parse(AapsNative.readyList()):[]}catch(e){}
+  const btns=list.map(r=>`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(r.variant)} ${esc(r.tag)}</button>`).join("");
+  $("readyCard").hidden=!list.length;$("readyList").innerHTML=btns;
+  const key=list.map(r=>r.variant+":"+r.tag).join(",");
+  if(pop&&list.length&&store.get("readyOffered")!==key&&user&&token){
+    $("readyPopText").textContent=list.length>1?"Stáhlo se víc variant. Vyber, kterou chceš nainstalovat.":"Ťukni a nainstaluj.";
+    $("readyPopList").innerHTML=btns;$("readyPop").hidden=false;
+  }
+  if(!list.length)$("readyPop").hidden=true;
+  document.querySelectorAll("[data-install]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.installApk(b.dataset.install)}catch(e){}});
+}
+$("readyLater").onclick=()=>{let list=[];try{list=JSON.parse(AapsNative.readyList())}catch(e){}store.set("readyOffered",list.map(r=>r.variant+":"+r.tag).join(","));$("readyPop").hidden=true};
+window.showReady=showReady;
+$("readyClear").onclick=()=>{try{AapsNative.clearReady()}catch(e){}showReady(false)};
 function showTab(name){
   document.querySelectorAll(".tab").forEach(t=>t.hidden=t.id!=="tab-"+name);
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
@@ -384,6 +418,7 @@ $("guideClose").onclick=closeGuide;$("guideDone").onclick=closeGuide;
 // First start: nobody is logged in yet, so show the guide straight away.
 if(!(user&&token)&&!store.get("guideSeen"))openGuide();
 if(user&&token)login();
+showReady(true);
 }
 </script>
 </body>

@@ -19,6 +19,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -81,9 +82,7 @@ public class DownloadJob extends JobService {
         }
         // Variants already downloaded for this tag, so a retry only fetches the rest.
         Set<String> done = new HashSet<>(prefs.getStringSet("done", new HashSet<>()));
-        int id = Notify.ID_READY;
         for (String variant : s.variants) {
-            id++;
             if (done.contains(variant)) continue;
             try {
                 String url = findArtifact(s, "aaps-" + tag + "-" + variant);
@@ -94,11 +93,8 @@ public class DownloadJob extends JobService {
                             .putLong("last_dl_time", System.currentTimeMillis())
                             .apply();
                     prefs.edit().putStringSet("done", done).apply();
-                    Intent install = new Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(ApkProvider.apkUri(variant), ApkProvider.MIME)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    Notify.show(context, id, Settings.label(variant) + " " + tag + " je stažená",
-                            "Ťukni pro instalaci. Na Google Disku je taky, ve složce AAPS / " + tag + ".", install);
+                    context.getSharedPreferences(READY, MODE_PRIVATE).edit().putString(variant, tag).apply();
+                    notifyReady(context, tag);
                 }
             } catch (Exception ignored) {
                 // try again later
@@ -112,6 +108,54 @@ public class DownloadJob extends JobService {
                     "Podívej se do aplikace, jestli sestavení proběhlo. Hotové APK najdeš i na Google Disku.", null);
         } else {
             schedule(context, RETRY_MS);
+        }
+    }
+
+    /** Downloaded APKs that wait for install: variant -> AAPS version. */
+    static final String READY = "ready";
+
+    /** The ready APKs as JSON: [{"variant": "fullRelease", "tag": "4.0.1"}, ...]. Only files that exist. */
+    static JSONArray readyList(Context context) {
+        JSONArray out = new JSONArray();
+        SharedPreferences p = context.getSharedPreferences(READY, MODE_PRIVATE);
+        for (String variant : new TreeSet<>(p.getAll().keySet())) {
+            String tag = p.getString(variant, "");
+            if (!ApkProvider.apkFile(context, variant).isFile()) continue;
+            try {
+                out.put(new JSONObject().put("variant", variant).put("tag", tag));
+            } catch (Exception ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** Install intent for one ready APK, or null when it is not ready. */
+    static Intent installIntent(Context context, String variant) {
+        if (!context.getSharedPreferences(READY, MODE_PRIVATE).contains(variant)) return null;
+        if (!ApkProvider.apkFile(context, variant).isFile()) return null;
+        return new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(ApkProvider.apkUri(variant), ApkProvider.MIME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Forgets the ready APKs and deletes their files. */
+    static void clearReady(Context context) {
+        SharedPreferences p = context.getSharedPreferences(READY, MODE_PRIVATE);
+        for (String variant : p.getAll().keySet()) ApkProvider.apkFile(context, variant).delete();
+        p.edit().clear().apply();
+    }
+
+    /** One notification: one APK opens the installer, more APKs open the app to pick one. */
+    private static void notifyReady(Context context, String tag) {
+        JSONArray list = readyList(context);
+        if (list.length() == 0) return;
+        if (list.length() == 1) {
+            String variant = list.optJSONObject(0).optString("variant");
+            Notify.show(context, Notify.ID_READY, "AAPS " + tag + " je stažené (" + variant + ")",
+                    "Ťukni a nainstaluj.", installIntent(context, variant));
+        } else {
+            Notify.show(context, Notify.ID_READY, "AAPS " + tag + " je stažené (" + list.length() + " varianty)",
+                    "Ťukni a vyber, kterou nainstalovat.", null);
         }
     }
 

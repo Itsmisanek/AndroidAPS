@@ -128,10 +128,47 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Downloaded AAPS APKs that wait for install, as JSON (see DownloadJob.readyList). */
+        @JavascriptInterface
+        public String readyList() {
+            return DownloadJob.readyList(MainActivity.this).toString();
+        }
+
+        /** Opens the installer for one downloaded AAPS variant. */
+        @JavascriptInterface
+        public void installApk(String variant) {
+            runOnUiThread(() -> {
+                Intent install = DownloadJob.installIntent(MainActivity.this, variant);
+                if (install == null) return;
+                if (!getPackageManager().canRequestPackageInstalls()) {
+                    // First the user must allow this app to install apps.
+                    openExternalSettings();
+                    return;
+                }
+                try {
+                    startActivity(install);
+                } catch (ActivityNotFoundException ignored) {
+                }
+            });
+        }
+
+        /** Hides the ready list and deletes the downloaded files. */
+        @JavascriptInterface
+        public void clearReady() {
+            DownloadJob.clearReady(MainActivity.this);
+        }
+
         @JavascriptInterface
         public void clear() {
             Settings.clearToken(MainActivity.this);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // A download may have finished while the app was in the background.
+        if (web != null) web.evaluateJavascript("window.showReady&&showReady(true)", null);
     }
 
     private void openExternalSettings() {
