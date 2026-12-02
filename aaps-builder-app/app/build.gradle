@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId 'cz.itsmisanek.aapsbuilder'
-        minSdk 24
+        minSdk 26
         targetSdk 35
         // CI passes the run number, so every build is a newer version that installs over the old one.
         versionCode((project.findProperty('versionCode') ?: '1') as int)

@@ -67,6 +67,7 @@ summary{cursor:pointer;color:var(--go);font-weight:600}
     <div><label for="ver">Verze</label><select id="ver"></select></div>
     <div><label for="variant">Typ</label><select id="variant"></select></div>
   </div>
+  <p class="small" id="latest"></p>
   <button id="runBtn">Spustit sestavení</button>
   <div id="runMsg"></div>
 </section>
@@ -133,6 +134,7 @@ async function login(){
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
     $("login").hidden=true;$("build").hidden=false;$("runs").hidden=false;say("loginMsg","");
+    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>{$("latest").textContent="Nejnovější vydaná verze AAPS: "+r.tag_name+". O nové verzi tě aplikace upozorní."}).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
   }catch(e){
     say("loginMsg",e.status===401?"Klíč nefunguje. Zkontroluj, že je celý a nevypršel.":e.status===404?`Nenašel jsem ${user}/${REPO} s AAPS CI, nebo k němu klíč nemá přístup.`:"Chyba: "+e.message,1);

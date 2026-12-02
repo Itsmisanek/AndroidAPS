@@ -3,8 +3,10 @@ package cz.itsmisanek.aapsbuilder;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -47,6 +49,14 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+
+        // Ask once for permission to show notifications (Android 13 and newer).
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        UpdateCheckJob.schedule(this);
+        UpdateCheckJob.checkNow(this);
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
