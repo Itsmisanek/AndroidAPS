@@ -114,6 +114,7 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
     <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
     <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
   </div>
+  <div id="forkMsg"></div>
   <h2>Poslední sestavení</h2>
   <div id="runList" class="small">Načítám…</div>
   <a class="btn alt" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
@@ -198,10 +199,11 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
         <div class="mt">Permissions</div>
         <div class="mb2 hl">+ Add permissions</div>
         <div class="mp hl"><span>Actions</span><span class="sel">Read and write ▾</span></div>
-        <div class="mp hl"><span>Contents</span><span class="sel">Read-only ▾</span></div>
+        <div class="mp hl"><span>Contents</span><span class="sel">Read and write ▾</span></div>
+        <div class="mp hl"><span>Workflows</span><span class="sel">Read and write ▾</span></div>
         <div class="mp"><span>Metadata</span><span class="dim">Read-only</span></div>
       </div>
-      <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b> a <b>Contents</b>.<br>U <b>Actions</b> nastav <b>Read and write</b>, u <b>Contents</b> nech <b>Read-only</b>. Metadata se nastaví samo. Nic jiného neměň.</p>
+      <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b>, <b>Contents</b> a <b>Workflows</b>.<br>U všech tří nastav <b>Read and write</b>. Metadata se nastaví samo. Nic jiného neměň.<br><span class="small">Aplikace tím sama připraví tvůj fork: srovná ho s originálem a nahraje do něj automatické sestavení.</span></p>
     </div></div>
 
     <div class="step"><div class="sn">5</div><div class="sb">
@@ -280,7 +282,7 @@ async function login(){
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
     $("login").hidden=true;$("nav").hidden=false;showTab(store.get("tab")||"prehled");
-    pushNative();say("loginMsg","");
+    pushNative();say("loginMsg","");prepareFork();
     gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>showFacts(r.tag_name)).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
   }catch(e){
@@ -330,7 +332,7 @@ async function loadRuns(){
 
 const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wifiOnly:!$("netAny").checked});
 function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.join(","),a.wifiOnly)}catch(e){}}
-{let a={autoBuild:false,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
+{let a={autoBuild:true,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
 if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
 $("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$(a.wifiOnly?"netWifi":"netAny").checked=true;}
 ["autoBuild","dlFull","dlClient","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
@@ -350,6 +352,15 @@ function showFacts(latest){
   $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
 }
 showFacts("");
+// Fork setup runs in the app (ForkSetup.java): sync fork + "AAPS Auto Update" workflow.
+function prepareFork(){
+  if(!(window.AapsNative&&AapsNative.prepareFork))return;
+  say("forkMsg","Připravuji tvůj fork na GitHubu…");
+  try{AapsNative.prepareFork(user,token)}catch(e){say("forkMsg","Fork se nepodařilo připravit: "+e.message,1)}
+}
+window.onForkReady=j=>{let r={};try{r=JSON.parse(j)}catch(e){}
+  say("forkMsg",r.ok?(r.message||"Fork je připravený."):("Fork není připravený: "+(r.message||"neznámá chyba")),!r.ok);
+  if(r.ok)setTimeout(()=>{if(/^Fork je připravený\.$/.test(r.message||""))say("forkMsg","")},8000);};
 function showTab(name){
   document.querySelectorAll(".tab").forEach(t=>t.hidden=t.id!=="tab-"+name);
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));

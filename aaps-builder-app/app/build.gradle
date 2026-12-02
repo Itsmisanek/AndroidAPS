@@ -25,4 +25,25 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    // The app puts this workflow into the user's fork (ForkSetup), so it is bundled as an asset.
+    sourceSets {
+        main {
+            assets.srcDirs += ["$buildDir/generated/workflowAssets"]
+        }
+    }
 }
+
+// Copies .github/workflows/aaps-auto-update.yml into the assets with LF line ends, so the
+// bundled file is byte for byte the one in git (a Windows checkout may have CRLF).
+tasks.register('copyWorkflowAsset') {
+    def src = rootProject.file('../.github/workflows/aaps-auto-update.yml')
+    def dst = file("$buildDir/generated/workflowAssets/aaps-auto-update.yml")
+    inputs.file src
+    outputs.file dst
+    doLast {
+        dst.parentFile.mkdirs()
+        dst.setText(src.getText('UTF-8').replace('\r\n', '\n'), 'UTF-8')
+    }
+}
+preBuild.dependsOn 'copyWorkflowAsset'

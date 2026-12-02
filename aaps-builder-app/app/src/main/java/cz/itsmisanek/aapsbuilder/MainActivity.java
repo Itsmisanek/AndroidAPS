@@ -105,6 +105,19 @@ public class MainActivity extends Activity {
             return o.toString();
         }
 
+        /**
+         * Gets the user's fork ready (see {@link ForkSetup}). Runs network calls, so the page
+         * calls it with a callback: the result goes to window.onForkReady(json).
+         */
+        @JavascriptInterface
+        public void prepareFork(String user, String token) {
+            new Thread(() -> {
+                String json = ForkSetup.ensure(MainActivity.this, user, token).toJson();
+                web.post(() -> web.evaluateJavascript(
+                        "window.onForkReady&&window.onForkReady(" + JSONObject.quote(json) + ")", null));
+            }).start();
+        }
+
         @JavascriptInterface
         public void clear() {
             Settings.clearToken(MainActivity.this);

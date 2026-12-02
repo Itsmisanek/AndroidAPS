@@ -36,6 +36,50 @@ final class GitHub {
         return request("POST", path, token, json) != null;
     }
 
+    /** HTTP status code and body of one call. code is -1 when there is no answer. */
+    static final class Result {
+        final int code;
+        final String body;
+
+        Result(int code, String body) {
+            this.code = code;
+            this.body = body;
+        }
+
+        boolean ok() {
+            return code >= 200 && code < 300;
+        }
+    }
+
+    /** Like {@link #request}, but also returns the status code and the body of an error answer. */
+    static Result call(String method, String path, String token, String body) {
+        HttpURLConnection c = null;
+        try {
+            c = open(API + path, token);
+            c.setRequestMethod(method);
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            String text = "";
+            if (in != null) {
+                try (InputStream i = in) {
+                    text = readAll(i);
+                }
+            }
+            return new Result(code, text);
+        } catch (IOException e) {
+            return new Result(-1, "");
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     private static String request(String method, String path, String token, String body) {
         HttpURLConnection c = null;
         try {

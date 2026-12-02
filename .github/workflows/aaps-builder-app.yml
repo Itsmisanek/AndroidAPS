@@ -11,6 +11,8 @@ on:
     paths:
       - 'aaps-builder-app/**'
       - '.github/workflows/aaps-builder-app.yml'
+      # bundled in the app (ForkSetup puts it into the user's fork)
+      - '.github/workflows/aaps-auto-update.yml'
 
 concurrency:
   group: aaps-builder-app

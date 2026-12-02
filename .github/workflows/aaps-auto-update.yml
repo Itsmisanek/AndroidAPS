@@ -2,9 +2,12 @@ name: AAPS Auto Update
 
 # Kazdy den zkontroluje, jestli nightscout/AndroidAPS vydal novy stabilni
 # release. Pro varianty fullRelease (AAPS + Wear) a aapsclientRelease
-# (AAPSClient + Wear), jejichz APK jeste nejsou na Google Disku (AAPS/<verze>),
-# je sestavi stejne jako "AAPS CI" (beze zmen v kodu, podepsane klicem ze
-# Secrets) a nahraje na Disk. Stavajici workflow nemeni.
+# (AAPSClient + Wear), ktere jeste nejsou sestavene, je sestavi stejne jako
+# "AAPS CI" (beze zmen v kodu, podepsane klicem ze Secrets). APK necha na GitHubu
+# pro aplikaci AAPS Builder (artefakt na 7 dni) a kdyz je nastaveny secret
+# GDRIVE_OAUTH2, nahraje je i na Google Disk (AAPS/<verze>). Google Disk je
+# nepovinny. Stavajici workflow nemeni. Aplikace AAPS Builder tento soubor sama
+# nahrava do forku uzivatele (ForkSetup.java).
 
 on:
   schedule:
@@ -41,12 +44,41 @@ jobs:
           echo "ℹ️ Latest upstream release: $TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Is it already on Google Drive?
+      # With GDRIVE_OAUTH2 the APKs go to Google Drive, so Drive is where we look.
+      # Without it (Google Drive is optional) we look for the GitHub artifacts that the
+      # AAPS Builder app downloads.
+      - name: Is it already built?
         id: drive
         env:
           S_GDRIVE_OAUTH2: ${{ secrets.GDRIVE_OAUTH2 }}
           TAG: ${{ steps.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          out() {
+            if [ $# -eq 0 ]; then
+              echo "build=false" >> "$GITHUB_OUTPUT"; echo 'variants=[]' >> "$GITHUB_OUTPUT"
+            else
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "variants=$(printf '%s\n' "$@" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          if [ -z "$S_GDRIVE_OAUTH2" ]; then
+            echo "ℹ️ No GDRIVE_OAUTH2: Google Drive is not used, checking GitHub artifacts."
+            VARIANTS=()
+            for V in fullRelease aapsclientRelease; do
+              N=$(gh api "repos/$REPO/actions/artifacts?name=aaps-${TAG}-${V}&per_page=5" \
+                --jq '[.artifacts[] | select(.expired == false)] | length')
+              if [ "${N:-0}" -gt 0 ]; then
+                echo "✅ aaps-${TAG}-${V} is already built."
+              else
+                echo "🆕 aaps-${TAG}-${V} missing, will build ${V}."
+                VARIANTS+=("$V")
+              fi
+            done
+            out "${VARIANTS[@]}"
+            exit 0
+          fi
           DECODED=$(printf '%s' "$S_GDRIVE_OAUTH2" | base64 -d)
           CLIENT_ID=$(printf '%s' "$DECODED" | cut -d'|' -f1)
           REFRESH_TOKEN=$(printf '%s' "$DECODED" | cut -d'|' -f2)
@@ -154,8 +186,8 @@ jobs:
             fi
           }
 
-          # Check secrets
-          check_secret "$GDRIVE_OAUTH2" "GDRIVE_OAUTH2"
+          # Check secrets. GDRIVE_OAUTH2 is optional: without it nothing goes to Google Drive.
+          if [ -z "$GDRIVE_OAUTH2" ]; then echo "ℹ️ No GDRIVE_OAUTH2: skipping Google Drive."; fi
 
           check_secret "$KEYSTORE_BASE64" "KEYSTORE_BASE64"
           check_secret "$KEYSTORE_PASSWORD" "KEYSTORE_PASSWORD"
@@ -204,6 +236,7 @@ jobs:
           echo "✅ Keystore and credentials validated."
 
       - name: Decode GDrive OAuth2 secrets
+        if: env.GDRIVE_OAUTH2 != ''
         run: |
           # GDRIVE_OAUTH2 is already in the environment from the decode step
           # above, so nothing has to be pasted into the script text here either.
@@ -222,6 +255,7 @@ jobs:
           echo "✅ GDRIVE_CLIENT_ID and GDRIVE_REFRESH_TOKEN extracted from GDRIVE_OAUTH2"
 
       - name: Retrieving Google Drive access token
+        if: env.GDRIVE_OAUTH2 != ''
         run: |
           echo "🔐 Getting Google OAuth2 access token..."
           TOKEN_RESPONSE=$(curl -s -X POST https://oauth2.googleapis.com/token \
@@ -333,6 +367,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload APKs to Google Drive
+        if: env.GDRIVE_OAUTH2 != ''
         run: |
           set -e
           echo "🔐 Start uploading APKs to Google Drive..."

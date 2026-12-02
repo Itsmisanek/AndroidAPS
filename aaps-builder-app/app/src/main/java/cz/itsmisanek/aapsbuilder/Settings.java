@@ -22,7 +22,8 @@ final class Settings {
     private Settings(SharedPreferences p) {
         user = p.getString("user", "");
         token = p.getString("token", "");
-        autoBuild = p.getBoolean("autoBuild", false);
+        // On by default: a new AAPS version is built and downloaded with no clicks.
+        autoBuild = p.getBoolean("autoBuild", true);
         for (String v : p.getString("variants", VARIANT_CLIENT).split(",")) {
             if ((VARIANT_FULL.equals(v) || VARIANT_CLIENT.equals(v)) && !variants.contains(v)) variants.add(v);
         }

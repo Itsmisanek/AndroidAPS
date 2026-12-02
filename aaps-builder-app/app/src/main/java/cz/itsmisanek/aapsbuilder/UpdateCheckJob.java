@@ -77,7 +77,7 @@ public class UpdateCheckJob extends JobService {
         if (last == null) return true;
 
         Settings s = Settings.load(context);
-        if (s.canAutoBuild() && startAutoBuild(s)) {
+        if (s.canAutoBuild() && startAutoBuild(context, s)) {
             DownloadJob.start(context, latest);
             Notify.show(context, Notify.ID_RELEASE, "Vyšla nová verze AAPS " + latest,
                     "Sestavení jsem spustil. Až bude hotové, stáhnu ho"
@@ -90,8 +90,12 @@ public class UpdateCheckJob extends JobService {
         return true;
     }
 
-    /** Starts "AAPS Auto Update". It builds fullRelease and aapsclientRelease of the newest version. */
-    private static boolean startAutoBuild(Settings s) {
+    /**
+     * Gets the fork ready (sync with nightscout/AndroidAPS, workflow in place) and starts
+     * "AAPS Auto Update". It builds fullRelease and aapsclientRelease of the newest version.
+     */
+    private static boolean startAutoBuild(Context context, Settings s) {
+        ForkSetup.ensure(context, s.user, s.token);
         return GitHub.post("/repos/" + s.user + "/AndroidAPS/actions/workflows/aaps-auto-update.yml/dispatches",
                 s.token, "{\"ref\":\"master\"}");
     }
