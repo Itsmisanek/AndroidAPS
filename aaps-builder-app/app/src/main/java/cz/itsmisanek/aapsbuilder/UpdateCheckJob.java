@@ -36,12 +36,25 @@ public class UpdateCheckJob extends JobService {
     /** Runs a check now in a background thread (used when the app opens). */
     public static void checkNow(Context context) {
         final Context app = context.getApplicationContext();
-        new Thread(() -> check(app)).start();
+        new Thread(() -> {
+            try {
+                check(app);
+            } catch (RuntimeException ignored) {
+            }
+        }).start();
     }
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        new Thread(() -> jobFinished(params, !check(getApplicationContext()))).start();
+        new Thread(() -> {
+            boolean ok;
+            try {
+                ok = check(getApplicationContext());
+            } catch (RuntimeException e) {
+                ok = false;
+            }
+            jobFinished(params, !ok);
+        }).start();
         return true;
     }
 

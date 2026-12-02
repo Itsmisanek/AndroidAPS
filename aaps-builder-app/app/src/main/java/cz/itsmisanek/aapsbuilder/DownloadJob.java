@@ -41,17 +41,23 @@ public class DownloadJob extends JobService {
         Settings s = Settings.load(context);
         JobScheduler js = context.getSystemService(JobScheduler.class);
         if (js == null) return;
-        js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(context, DownloadJob.class))
+        try {
+            js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(context, DownloadJob.class))
                 .setMinimumLatency(delayMs)
                 .setRequiredNetworkType(s.wifiOnly ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
+        } catch (RuntimeException ignored) {
+        }
     }
 
     @Override
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            run(getApplicationContext());
+            try {
+                run(getApplicationContext());
+            } catch (RuntimeException ignored) {
+            }
             jobFinished(params, false);
         }).start();
         return true;

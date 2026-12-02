@@ -59,8 +59,12 @@ public class MainActivity extends Activity {
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
-        UpdateCheckJob.schedule(this);
-        UpdateCheckJob.checkNow(this);
+        // The background check must never stop the app from opening.
+        try {
+            UpdateCheckJob.schedule(this);
+            UpdateCheckJob.checkNow(this);
+        } catch (RuntimeException ignored) {
+        }
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
