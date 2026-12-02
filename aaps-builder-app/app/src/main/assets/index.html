@@ -172,7 +172,9 @@ async function run(){
 
 async function loadRuns(){
   try{
-    const j=await gh(`/repos/${user}/${REPO}/actions/runs?per_page=6`);
+    const j=await gh(`/repos/${user}/${REPO}/actions/runs?per_page=30`);
+    // Only the AAPS builds matter here, not tests or helper workflows.
+    j.workflow_runs=j.workflow_runs.filter(r=>r.name==="AAPS CI"||r.name==="AAPS Auto Update").slice(0,6);
     const fmt=d=>new Date(d).toLocaleString("cs-CZ",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
     $("runList").innerHTML=j.workflow_runs.length?j.workflow_runs.map(r=>{
       const c=r.status!=="completed"?"wait":r.conclusion==="success"?"ok":"bad";
@@ -187,6 +189,8 @@ function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{
 {let a={autoBuild:false,variant:"aapsclientRelease",wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
 $("autoBuild").checked=a.autoBuild;$("dlVariant").value=a.variant;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
 ["autoBuild","dlVariant","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
+// A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
+["ver","variant"].forEach(id=>$(id).addEventListener("change",()=>say("runMsg","")));
 $("loginBtn").onclick=login;$("runBtn").onclick=run;
 $("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("auto").hidden=true;clearInterval(timer);$("token").value="";$("login").hidden=false;$("build").hidden=true;$("runs").hidden=true};
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
