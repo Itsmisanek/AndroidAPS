@@ -16,6 +16,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -23,6 +24,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Shows the bundled web app (assets/index.html). The page talks to the GitHub API itself;
@@ -32,6 +36,10 @@ public class MainActivity extends Activity {
     // A fixed https origin, so the page gets its own localStorage and GitHub's CORS accepts it.
     private static final String BASE = "https://aaps-builder.local/";
     private WebView web;
+    /** Actions that are running now ("variant:action"), so a double tap does nothing. */
+    private static final Set<String> BUSY = Collections.synchronizedSet(new HashSet<>());
+    /** App that waits for the "install unknown apps" permission, "" for none. */
+    private volatile String waitPermission = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,6 +82,15 @@ public class MainActivity extends Activity {
             UpdateCheckJob.checkNow(this);
         } catch (RuntimeException ignored) {
         }
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                Updater.migrate(app);
+            } catch (RuntimeException ignored) {
+            }
+            pushState();
+        }).start();
+        if (savedInstanceState == null) handleIntent(getIntent());
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
@@ -122,18 +139,224 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * The one big button: the page has started "AAPS Auto Update" for this version,
-         * so wait for its APKs and offer them for install (same as the automatic path).
+         * Everything the cards need, from facts on the phone only (fast, no network):
+         * the installed version from PackageManager, the saved update state, the last check.
          */
         @JavascriptInterface
-        public void startDownload(String tag) {
-            if (tag != null && tag.matches("[0-9][0-9.]*")) DownloadJob.start(MainActivity.this, tag);
+        public String state() {
+            JSONObject o = new JSONObject();
+            try {
+                JSONArray apps = new JSONArray();
+                for (AppKind k : Updater.selected(MainActivity.this)) {
+                    JSONObject c = Updater.card(MainActivity.this, k);
+                    c.put("busy", BUSY.contains(k.variant + ":" + c.optString("action")));
+                    apps.put(c);
+                }
+                o.put("apps", apps);
+                o.put("latest", UpdateCheckJob.lastSeen(MainActivity.this));
+                o.put("notifications", Notify.allowed(MainActivity.this));
+                o.put("needPermission", waitPermission);
+                o.put("hasChoice", getSharedPreferences("settings", MODE_PRIVATE).contains("variants"));
+            } catch (JSONException ignored) {
+            }
+            return o.toString();
+        }
+
+        /**
+         * The pink button and the small actions of one card. Work runs in the background;
+         * the page gets the new state through window.onNativeState and a message through
+         * window.onNativeMsg(variant, text, isError).
+         */
+        @JavascriptInterface
+        public void act(String variant, String action) {
+            AppKind k = AppKind.ofVariant(variant);
+            if (k == null || action == null) return;
+            String key = variant + ":" + action;
+            if ("INSTALL".equals(action)) {
+                runOnUiThread(() -> install(k));
+                return;
+            }
+            if ("open_install_settings".equals(action)) {
+                runOnUiThread(() -> openInstallSettings());
+                return;
+            }
+            if (!BUSY.add(key)) return; // already running: a double tap does nothing
+            pushState();
+            new Thread(() -> {
+                String msg = "";
+                boolean err = false;
+                try {
+                    switch (action) {
+                        case "CHECK":
+                            if (UpdateCheckJob.check(MainActivity.this)) {
+                                Updater.reconcile(MainActivity.this, true);
+                                Updater.poll(MainActivity.this);
+                            } else {
+                                msg = "GitHub teď neodpovídá. Zkontroluj připojení k internetu.";
+                                err = true;
+                            }
+                            break;
+                        case "PREPARE":
+                            if (Release.of(UpdateCheckJob.lastSeen(MainActivity.this)) == null) {
+                                UpdateCheckJob.check(MainActivity.this);
+                            }
+                            msg = Updater.prepare(MainActivity.this, k, false);
+                            err = !msg.isEmpty();
+                            break;
+                        case "RETRY_DOWNLOAD":
+                            Updater.retryDownload(MainActivity.this, k);
+                            break;
+                        case "once_mobile":
+                            Updater.allowMobileOnce(MainActivity.this, k);
+                            msg = "Stáhnu jen tuhle aktualizaci přes mobilní data. Nastavení „Jen Wi-Fi“ zůstává.";
+                            break;
+                        default:
+                            break;
+                    }
+                } catch (RuntimeException e) {
+                    msg = "Něco se nepovedlo. Zkus to znovu.";
+                    err = true;
+                } finally {
+                    BUSY.remove(key);
+                }
+                sendMsg(variant, msg, err);
+                pushState();
+            }).start();
+        }
+
+        /** Polls GitHub for running work (no download, no new build) and checks the ready files. */
+        @JavascriptInterface
+        public void refresh() {
+            if (!BUSY.add("refresh")) return;
+            new Thread(() -> {
+                try {
+                    Updater.reconcile(MainActivity.this, false);
+                    Updater.poll(MainActivity.this);
+                    Updater.scheduleWork(MainActivity.this);
+                } catch (RuntimeException ignored) {
+                } finally {
+                    BUSY.remove("refresh");
+                }
+                pushState();
+            }).start();
         }
 
         @JavascriptInterface
         public void clear() {
             Settings.clearToken(MainActivity.this);
         }
+    }
+
+    private void pushState() {
+        if (web == null) return;
+        web.post(() -> web.evaluateJavascript("window.onNativeState&&window.onNativeState()", null));
+    }
+
+    private void sendMsg(String variant, String text, boolean err) {
+        if (web == null || text == null || text.isEmpty()) return;
+        web.post(() -> web.evaluateJavascript("window.onNativeMsg&&window.onNativeMsg("
+                + JSONObject.quote(variant) + "," + JSONObject.quote(text) + "," + err + ")", null));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    /** "Nainstalovat" in the notification opens the app with this intent. */
+    private void handleIntent(Intent intent) {
+        if (intent == null || !Notify.ACTION_INSTALL.equals(intent.getAction())) return;
+        AppKind k = AppKind.ofVariant(intent.getStringExtra(Notify.EXTRA_VARIANT));
+        intent.setAction(Intent.ACTION_MAIN); // do not install again after a screen rotation
+        if (k != null) install(k);
+    }
+
+    /**
+     * Opens the system installer for the APK that is already on the phone. Nothing is built
+     * or downloaded again. The file is checked once more first; if Android does not allow
+     * this app to install apps yet, the page explains which permission is needed.
+     */
+    private void install(AppKind k) {
+        if (!BUSY.add(k.variant + ":INSTALL")) return;
+        pushState();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String err = null;
+            try {
+                Pending p = Updater.load(app, k);
+                if (p.phase != Phase.READY) {
+                    err = "Aktualizace pro " + k.label + " není připravená.";
+                } else {
+                    ApkCheck.Result r = ApkCheck.check(app, Updater.apkFile(app, k), k, p.tag, p.apkSize);
+                    if (!r.ok) {
+                        Updater.reconcile(app, true); // saves the problem, the card offers the next step
+                        err = r.error;
+                    }
+                }
+            } catch (RuntimeException e) {
+                err = "Soubor nejde přečíst. Stáhni ho znovu.";
+            } finally {
+                BUSY.remove(k.variant + ":INSTALL");
+            }
+            final String error = err;
+            runOnUiThread(() -> {
+                if (error != null) {
+                    sendMsg(k.variant, error, true);
+                    pushState();
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    waitPermission = k.variant;
+                    pushState();
+                    return;
+                }
+                waitPermission = "";
+                Intent i = new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(ApkProvider.apkUri(k.variant), ApkProvider.MIME)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivity(i);
+                } catch (ActivityNotFoundException e) {
+                    sendMsg(k.variant, "V telefonu jsem nenašel instalátor aplikací.", true);
+                }
+                pushState();
+            });
+        }).start();
+    }
+
+    private void openInstallSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+        }
+    }
+
+    /**
+     * Back from the installer or from Settings: read the real installed versions again.
+     * A cancelled install keeps the APK ready; a done install clears it, its notification
+     * and its reminder. After the permission was given, the install goes on by itself.
+     */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                Updater.reconcile(app, true);
+            } catch (RuntimeException ignored) {
+            }
+            pushState();
+            String wait = waitPermission;
+            if (!wait.isEmpty() && Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) {
+                AppKind k = AppKind.ofVariant(wait);
+                waitPermission = "";
+                if (k != null) runOnUiThread(() -> install(k));
+            }
+        }).start();
     }
 
     private void openExternal(Uri uri) {

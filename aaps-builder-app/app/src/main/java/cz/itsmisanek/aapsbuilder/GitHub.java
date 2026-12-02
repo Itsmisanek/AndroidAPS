@@ -105,11 +105,30 @@ final class GitHub {
         }
     }
 
+    /** An HTTP answer that is not a success, with its status code. */
+    static final class HttpError extends IOException {
+        final int code;
+
+        HttpError(int code) {
+            super("HTTP " + code);
+            this.code = code;
+        }
+    }
+
     /**
      * Opens a download. GitHub answers artifact downloads with a redirect to storage,
      * which must be fetched without the token, so redirects are followed by hand.
      */
     static HttpURLConnection openDownload(String url, String token) throws IOException {
+        return openDownload(url, token, 0);
+    }
+
+    /**
+     * Like {@link #openDownload(String, String)}, but asks the storage for the file from byte
+     * {@code from} on, to go on after a break. The answer is 206 when the server can do that,
+     * or 200 with the whole file when it cannot (the caller then starts again).
+     */
+    static HttpURLConnection openDownload(String url, String token, long from) throws IOException {
         HttpURLConnection c = open(url, token);
         c.setInstanceFollowRedirects(false);
         int code = c.getResponseCode();
@@ -119,11 +138,17 @@ final class GitHub {
             c = (HttpURLConnection) new URL(location).openConnection();
             c.setConnectTimeout(30000);
             c.setReadTimeout(60000);
+            if (from > 0) c.setRequestProperty("Range", "bytes=" + from + "-");
             code = c.getResponseCode();
+            if (code == 416 && from > 0) {
+                // the saved part does not fit any more: start again from the beginning
+                c.disconnect();
+                return openDownload(url, token, 0);
+            }
         }
-        if (code != 200) {
+        if (code != 200 && code != 206) {
             c.disconnect();
-            throw new IOException("HTTP " + code);
+            throw new HttpError(code);
         }
         return c;
     }

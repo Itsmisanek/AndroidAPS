@@ -52,7 +52,19 @@ button:disabled{opacity:.55}
 .ring>div{width:100%;height:100%;border-radius:50%;background:#fff;display:grid;place-items:center;align-content:center}
 .ring b{font-size:30px;line-height:1.1}
 .ring span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-.hero.isnew .ring{background:conic-gradient(var(--warn) 0 100%)}
+.hero.t-new .ring{background:conic-gradient(var(--warn) 0 100%)}
+.hero.t-ok .ring{background:conic-gradient(var(--ok) 0 100%)}
+.hero.t-bad .ring{background:conic-gradient(var(--bad) 0 100%)}
+.hero.t-wait .ring{animation:p 1.6s infinite}
+.apphead{display:inline-block;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--pinkDeep);background:var(--pinkSoft);padding:4px 12px;border-radius:999px}
+.lines{margin:6px 0 0;font-size:14px;color:var(--mute)}
+.prog{margin-top:12px;text-align:left;background:var(--pinkSoft);border-radius:14px;padding:12px 14px;font-size:15px}
+.pbar{height:8px;border-radius:99px;background:#fff;margin-top:8px;overflow:hidden}
+.pbar>i{display:block;height:100%;background:var(--pink);border-radius:99px}
+.pbar.ind>i{width:35%;animation:ind 1.4s ease-in-out infinite}
+@keyframes ind{0%{margin-left:-35%}100%{margin-left:100%}}
+.note{margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--warnSoft);color:#7a5208;font-size:14px}
+.wearrow{padding:10px 0;border-bottom:1px solid #F7E4EC}.wearrow:last-child{border-bottom:0}
 .hero p{margin:6px 0 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .chip{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--pinkSoft);color:var(--pinkDeep)}
@@ -86,7 +98,7 @@ details[open] summary::after{content:"－"}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
 .sw:checked{background:var(--pink)}
 .sw:checked::after{left:25px}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--pinkSoft);padding:5px;border-radius:16px;margin-top:8px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;background:var(--pinkSoft);padding:5px;border-radius:16px;margin-top:8px}
 .seg label{margin:0;text-align:center;padding:10px;border-radius:12px;color:var(--pinkDeep);font-weight:600;cursor:pointer}
 .seg input{display:none}
 .seg label:has(input:checked){background:#fff;box-shadow:var(--shadow)}
@@ -171,21 +183,37 @@ code{background:var(--pinkSoft);color:var(--pinkDeep);padding:1px 7px;border-rad
   </div>
   <div class="page">
 
-    <div class="card hero" id="hero">
-      <div class="ring"><div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div></div>
-      <h2 id="heroTitle">Načítám…</h2>
-      <p class="small" id="heroText"></p>
-      <button class="big" id="updateBtn">Aktualizovat teď</button>
-      <div class="chips">
-        <span class="chip" id="fDl">Staženo: zatím nic</span>
-        <span class="chip" id="fFork">Fork: kontroluji…</span>
-      </div>
-      <div id="updateMsg"></div>
+    <div class="card" id="choice" hidden>
+      <h2>Co používáš na tomhle telefonu?</h2>
+      <p class="small">Podle toho budu hlídat a stahovat správnou aplikaci. Později to změníš v Nastavení.</p>
+      <button data-choice="full">AAPS</button>
+      <button data-choice="client">AAPSClient</button>
+      <button data-choice="both">Obojí</button>
+    </div>
+
+    <div class="card" id="permCard" hidden>
+      <h2>Chybí povolení k instalaci</h2>
+      <p class="small">Android zatím aplikaci Auto AAPS nedovolil instalovat aplikace. Ťukni na tlačítko, zapni <b>Povolit z tohoto zdroje</b> a vrať se zpět. Instalace pak pokračuje sama a stažený soubor zůstává připravený.</p>
+      <button id="permBtn">Otevřít nastavení</button>
+    </div>
+
+    <div class="note" id="notifHint" hidden>Oznámení jsou vypnutá. Nevadí, aktualizaci dokončíš tady na hlavní obrazovce.</div>
+
+    <div id="cards"></div>
+    <div class="chips"><span class="chip" id="fFork">Fork: kontroluji…</span></div>
+    <div id="updateMsg"></div>
+
+    <div class="card" id="wearCard" hidden>
+      <h2>Pro hodinky</h2>
+      <p class="small">Verze pro hodinky se sestavují spolu s telefonními. Nejsou to aktualizace aplikace v telefonu, proto je Auto AAPS do telefonu nestahuje a k instalaci nenabízí.</p>
+      <div id="wearList"></div>
     </div>
 
     <div class="card">
-      <h2>Průběh sestavení</h2>
-      <ul class="tl" id="runList"><li class="small">Načítám…</li></ul>
+      <details id="histBox">
+        <summary>Zobrazit historii</summary>
+        <ul class="tl" id="runList"><li class="small">Načítám…</li></ul>
+      </details>
     </div>
 
     <div class="card">
@@ -197,7 +225,7 @@ code{background:var(--pinkSoft);color:var(--pinkDeep);padding:1px 7px;border-rad
         <details><summary>Testovací typy</summary><div id="variantsMore"></div></details>
         <button class="line" id="runBtn">Spustit sestavení</button>
         <div id="runMsg"></div>
-        <p class="small">Tohle sestavení jde jen na Google Disk (pokud ho máš propojený). Do telefonu se samo stáhne nejnovější verze přes velké tlačítko nahoře.</p>
+        <p class="small">Tohle sestavení jde jen na Google Disk (pokud ho máš propojený). Do telefonu se stahuje jen nejnovější verze přes růžové tlačítko nahoře.</p>
       </details>
     </div>
 
@@ -216,13 +244,19 @@ code{background:var(--pinkSoft);color:var(--pinkDeep);padding:1px 7px;border-rad
     <div class="card">
       <h2>Automatika</h2>
       <div class="row"><div class="t"><h3>Sama sestavit a stáhnout</h3><span class="small">Když vyjde nová verze AAPS. O nové verzi tě aplikace upozorní vždy.</span></div><input class="sw" type="checkbox" id="autoBuild"></div>
-      <div class="row"><div class="t"><h3>AAPS</h3><span class="small">plná verze, řídí pumpu</span></div><input class="sw" type="checkbox" id="dlFull"></div>
-      <div class="row"><div class="t"><h3>AAPSClient</h3><span class="small">sledování, pro telefon rodiče</span></div><input class="sw" type="checkbox" id="dlClient"></div>
+      <label>Co používáš na tomhle telefonu?</label>
+      <div class="seg">
+        <label><input type="radio" name="apps" id="appFull" value="full">AAPS</label>
+        <label><input type="radio" name="apps" id="appClient" value="client">AAPSClient</label>
+        <label><input type="radio" name="apps" id="appBoth" value="both">Obojí</label>
+      </div>
+      <p class="small">AAPS je plná verze, která řídí pumpu. AAPSClient je sledování, třeba pro telefon rodiče.</p>
       <label>Stahovat přes</label>
       <div class="seg">
         <label><input type="radio" name="net" id="netWifi" value="wifi">Jen Wi-Fi</label>
         <label><input type="radio" name="net" id="netAny" value="any">Wi-Fi i data</label>
       </div>
+      <div class="row"><div class="t"><h3>Zobrazovat verze pro hodinky</h3><span class="small">Jen přehled na hlavní obrazovce. Sestavování se nemění.</span></div><input class="sw" type="checkbox" id="showWear"></div>
     </div>
 
     <div class="card">
@@ -323,7 +357,7 @@ code{background:var(--pinkSoft);color:var(--pinkDeep);padding:1px 7px;border-rad
 const $=id=>document.getElementById(id);
 const REPO="AndroidAPS",WF="aaps-ci.yml",AUTO_WF="aaps-auto-update.yml";
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let user=store.get("user")||"",token=store.get("token")||"",branch="master",timer=null,latestTag="";
+let user=store.get("user")||"",token=store.get("token")||"",branch="master",timer=null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=(el,text,err)=>{$(el).innerHTML=text?`<div class="msg${err?" err":""}">${esc(text)}</div>`:""};
 const hasNative=n=>!!(window.AapsNative&&AapsNative[n]);
@@ -373,8 +407,9 @@ async function login(){
     $("whoName").textContent=user;$("whoBar").textContent="@"+user;
     showScreen("home");
     pushNative();say("loginMsg","");prepareFork();
-    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>{latestTag=r.tag_name;showFacts(r.tag_name)}).catch(()=>showFacts(""));
-    loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
+    $("choice").hidden=store.get("needChoice")!=="1";
+    showAppVersion();renderState(true);nativeRefresh();
+    loadRuns();clearInterval(timer);timer=setInterval(()=>{loadRuns();nativeRefresh()},20000);
   }catch(e){
     say("loginMsg",e.status===401?"Klíč nefunguje. Zkontroluj, že je celý a nevypršel.":e.status===404?`Nenašel jsem ${user}/${REPO} s AAPS CI, nebo k němu klíč nemá přístup.`:"Chyba: "+e.message,1);
   }finally{$("loginBtn").disabled=false}
@@ -407,25 +442,11 @@ async function run(){
   }finally{$("runBtn").disabled=false}
 }
 
-// The one big button: build the newest version (only what is missing), download it, offer install.
-async function updateNow(){
-  const a=autoGet();
-  if(!a.dl.length){say("updateMsg","V Nastavení zapni, co chceš stahovat (AAPS nebo AAPSClient).",1);return}
-  $("updateBtn").disabled=true;say("updateMsg","Spouštím…");
-  try{
-    await gh(`/repos/${user}/${REPO}/actions/workflows/${AUTO_WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch})});
-    if(latestTag&&hasNative("startDownload"))AapsNative.startDownload(latestTag);
-    say("updateMsg",`Hotovo, sestavuje se ${latestTag||"nejnovější verze"}. Trvá asi 15–30 minut, pak přijde oznámení „ťukni pro instalaci“${a.wifiOnly?" (stahuje se jen přes Wi-Fi)":""}.`);
-    setTimeout(loadRuns,4000);
-  }catch(e){
-    say("updateMsg",e.status===404?"Ve forku chybí automatické sestavení. V Nastavení ťukni na „Znovu připravit můj fork“.":e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write.":"Nepodařilo se spustit: "+e.message,1);
-  }finally{$("updateBtn").disabled=false}
-}
-
 async function loadRuns(){
   try{
     const j=await gh(`/repos/${user}/${REPO}/actions/runs?per_page=30`);
-    const runs=j.workflow_runs.filter(r=>r.name==="AAPS CI"||r.name==="AAPS Auto Update").slice(0,6);
+    const runs=j.workflow_runs.filter(r=>r.name==="AAPS CI"||r.name==="AAPS Auto Update").slice(0,10);
+    lastAutoRun=j.workflow_runs.find(r=>r.name==="AAPS Auto Update")||null;
     const fmt=d=>new Date(d).toLocaleString("cs-CZ",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
     $("runList").innerHTML=runs.length?runs.map(r=>{
       const c=r.status!=="completed"?"wait":r.conclusion==="success"?"ok":"bad";
@@ -436,27 +457,80 @@ async function loadRuns(){
   }catch(e){$("runList").innerHTML=`<li class="small">Stav se nepodařilo načíst: ${esc(e.message)}</li>`}
 }
 
-const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wifiOnly:!$("netAny").checked});
-function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.join(","),a.wifiOnly)}catch(e){}}
+// Which phone apps: "full", "client" or "both" (Settings, and the first question).
+const APPS={full:["fullRelease"],client:["aapsclientRelease"],both:["fullRelease","aapsclientRelease"]};
+const appsKey=dl=>dl.includes("fullRelease")&&dl.includes("aapsclientRelease")?"both":dl.includes("fullRelease")?"full":"client";
+const autoGet=()=>{const k=$("appBoth").checked?"both":$("appFull").checked?"full":"client";
+  return{autoBuild:$("autoBuild").checked,dl:APPS[k],wifiOnly:!$("netAny").checked}};
+function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.join(","),a.wifiOnly)}catch(e){}renderState(true)}
+// Older versions saved the choice already ("auto"); they keep it and never see the first question.
+if(store.get("auto")==null&&store.get("choiceDone")==null)store.set("needChoice","1");
 {let a={autoBuild:true,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
 if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
-$("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$(a.wifiOnly?"netWifi":"netAny").checked=true;}
-["autoBuild","dlFull","dlClient","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
+if(!a.dl||!a.dl.length)a.dl=["aapsclientRelease"];
+$("autoBuild").checked=a.autoBuild;$({full:"appFull",client:"appClient",both:"appBoth"}[appsKey(a.dl)]).checked=true;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
+["autoBuild","appFull","appClient","appBoth","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
+$("showWear").checked=store.get("showWear")==="1";
+$("showWear").onchange=()=>{store.set("showWear",$("showWear").checked?"1":null);renderState(true)};
+document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{
+  $({full:"appFull",client:"appClient",both:"appBoth"}[b.dataset.choice]).checked=true;
+  store.set("needChoice",null);store.set("choiceDone","1");$("choice").hidden=true;pushNative();nativeRefresh()});
 $("ver").addEventListener("change",()=>say("runMsg",""));
 
-// Status card: newest AAPS, last download on this phone (from the app, AapsNative.info).
-function showFacts(latest){
-  let i={};try{i=(window.AapsNative&&JSON.parse(AapsNative.info()))||{}}catch(e){}
-  latest=latest||i.lastSeen||"";
-  if(i.app)$("fApp").textContent=i.app;
-  $("fLatest").textContent=latest||"–";
-  const dlTag=(i.lastDl||"").split(" ")[0];
-  $("fDl").textContent=i.lastDl?"Staženo: "+i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):""):"Staženo: zatím nic";
-  const fresh=latest&&dlTag===latest,isNew=latest&&dlTag&&dlTag!==latest;
-  $("hero").classList.toggle("isnew",!!isNew);
-  $("heroTitle").textContent=!latest?"Auto AAPS":fresh?"Máš nejnovější verzi":isNew?"Je tu nová verze "+latest:"Nejnovější je "+latest;
-  $("heroText").textContent=fresh?"Až vyjde další, aplikace ji sama sestaví a stáhne.":"Ťukni na tlačítko, aplikace ji sestaví a stáhne do telefonu.";
+function showAppVersion(){let i={};try{i=(window.AapsNative&&JSON.parse(AapsNative.info()))||{}}catch(e){}if(i.app)$("fApp").textContent=i.app}
+
+// ---- Cards: one per chosen phone app, state comes from the app (AapsNative.state) ----
+let lastAutoRun=null,lastJson="",expanded={},cardMsg={};
+const nativeRefresh=()=>{try{hasNative("refresh")&&AapsNative.refresh()}catch(e){}};
+function cardHtml(c){
+  const open=!!expanded[c.variant];
+  const working=c.action==="PROGRESS";
+  let prog="";
+  if(c.progress&&(working?open:true)){
+    const bar=c.percent>=0?`<div class="pbar"><i style="width:${Math.min(100,c.percent)}%"></i></div>`:c.percent===-1?`<div class="pbar ind"><i></i></div>`:"";
+    const link=working&&lastAutoRun?`<div class="small" style="margin-top:8px"><a href="${esc(lastAutoRun.html_url)}" target="_blank">Sestavení na GitHubu</a></div>`:"";
+    prog=`<div class="prog">${esc(c.progress)}${bar}${link}</div>`;
+  }
+  const m=cardMsg[c.variant];
+  return `<div class="card hero t-${esc(c.tone)}" id="card-${esc(c.variant)}">
+    <span class="apphead">${esc(c.label)}</span>
+    <div class="ring"><div><span>${esc(c.ringLabel)}</span><b>${esc(c.ringValue)}</b></div></div>
+    <h2>${esc(c.title)}</h2>
+    ${c.lines.length?`<p class="lines">${c.lines.map(esc).join("<br>")}</p>`:""}
+    ${c.error?`<div class="msg err">${esc(c.error)}</div>`:""}
+    ${prog}
+    <button class="big" data-v="${esc(c.variant)}" data-a="${esc(c.action)}"${c.busy?" disabled":""}>${esc(c.busy?"Pracuji…":working&&open?"Skrýt průběh":c.actionLabel)}</button>
+    ${c.extraId?`<button class="ghost" data-v="${esc(c.variant)}" data-a="${esc(c.extraId)}">${esc(c.extraLabel)}</button>`:""}
+    ${m?`<div class="msg${m.err?" err":""}">${esc(m.text)}</div>`:""}
+  </div>`;
 }
+function renderState(force){
+  if(!hasNative("state")){$("cards").innerHTML=`<div class="card small">Stav telefonu je vidět jen v aplikaci Auto AAPS.</div>`;return}
+  let st;try{st=JSON.parse(AapsNative.state())}catch(e){return}
+  const json=JSON.stringify([st,expanded,cardMsg,lastAutoRun&&lastAutoRun.id,store.get("showWear")]);
+  if(!force&&json===lastJson)return;lastJson=json;
+  $("notifHint").hidden=st.notifications!==false;
+  $("permCard").hidden=!st.needPermission;$("permCard").dataset.v=st.needPermission||"";
+  $("cards").innerHTML=st.apps.map(cardHtml).join("");
+  document.querySelectorAll("#cards button[data-a]").forEach(b=>b.onclick=()=>act(b.dataset.v,b.dataset.a,b));
+  // watch versions: shown only when switched on, kept apart from the phone apps
+  const tag=st.latest||"";
+  $("wearCard").hidden=store.get("showWear")!=="1";
+  $("wearList").innerHTML=st.apps.map(c=>{const f=c.variant==="fullRelease"?`aaps-wear-${tag}.apk`:`aaps-wear-${tag}-aapsclient.apk`;
+    return `<div class="wearrow"><b>${esc(c.label)} · Pro hodinky</b><br><span class="small">${tag?`${esc(f)} · na Google Disku ve složce AAPS / ${esc(tag)} (když máš Disk propojený)`:"Verze zatím není známá."}</span></div>`}).join("");
+}
+function act(v,a,btn){
+  delete cardMsg[v];
+  if(a==="PROGRESS"){expanded[v]=!expanded[v];nativeRefresh();renderState(true);const el=$("card-"+v);el&&el.scrollIntoView({behavior:"smooth",block:"center"});return}
+  if(btn)btn.disabled=true; // the app also ignores a second tap while the first one runs
+  try{AapsNative.act(v,a)}catch(e){}
+  setTimeout(()=>renderState(true),300);
+}
+window.onNativeState=()=>renderState(false);
+window.onNativeMsg=(v,text,err)=>{cardMsg[v]={text,err};renderState(true)};
+$("permBtn").onclick=()=>{try{AapsNative.act(($("permCard").dataset.v)||"fullRelease","open_install_settings")}catch(e){}};
+setInterval(()=>{if(!document.hidden&&!$("home").hidden)renderState(false)},2000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("home").hidden){renderState(true);nativeRefresh()}});
 
 // Fork setup runs in the app (ForkSetup.java): sync fork + "AAPS Auto Update" workflow.
 function prepareFork(){
@@ -468,7 +542,7 @@ window.onForkReady=j=>{let r={};try{r=JSON.parse(j)}catch(e){}
   $("fFork").className="chip "+(r.ok?"ok":"bad");$("fFork").textContent=r.ok?"Fork připravený ✓":"Fork: něco chybí";
   if(!r.ok||(r.message&&r.message!=="Fork je připravený."))say("updateMsg",r.message||"Fork se nepodařilo připravit.",!r.ok);};
 
-$("loginBtn").onclick=login;$("runBtn").onclick=run;$("updateBtn").onclick=updateNow;$("prepBtn").onclick=()=>{$("settings").hidden=true;prepareFork()};
+$("loginBtn").onclick=login;$("runBtn").onclick=run;$("prepBtn").onclick=()=>{$("settings").hidden=true;prepareFork()};
 $("openSettings").onclick=()=>{$("settings").hidden=false;$("settings").scrollTop=0};
 $("closeSettings").onclick=()=>{$("settings").hidden=true};
 $("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("settings").hidden=true;clearInterval(timer);$("token").value="";showScreen("login")};

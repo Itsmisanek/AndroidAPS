@@ -14,13 +14,15 @@ import java.util.regex.Pattern;
 /**
  * Checks every 6 hours if nightscout/AndroidAPS has a new release.
  * For a new version it shows a notification, and when automatic build is on,
- * it starts the "AAPS Auto Update" workflow and lets {@link DownloadJob} fetch the APK.
+ * it gets the update ready through {@link Updater} (the same path as the button).
  */
 public class UpdateCheckJob extends JobService {
     private static final int JOB_ID = 1;
     private static final long PERIOD_MS = 6L * 60 * 60 * 1000;
     private static final String PREFS = "update_check";
     private static final String KEY_LAST = "last_seen_version";
+    private static final String KEY_CHECKED = "last_check_ok_time";
+    private static final String KEY_FAILED = "last_check_failed";
 
     /** Schedules the periodic check once. Calling it again does nothing. */
     public static void schedule(Context context) {
@@ -67,37 +69,39 @@ public class UpdateCheckJob extends JobService {
     static synchronized boolean check(Context context) {
         checkToken(context);
         String latest = fetchLatestTag();
-        if (latest == null) return false;
         SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (latest == null) {
+            // Remember the failure, so the app never calls itself "up to date" on old facts.
+            prefs.edit().putBoolean(KEY_FAILED, true).apply();
+            return false;
+        }
         String last = prefs.getString(KEY_LAST, null);
+        prefs.edit().putString(KEY_LAST, latest)
+                .putLong(KEY_CHECKED, System.currentTimeMillis())
+                .putBoolean(KEY_FAILED, false)
+                .apply();
+        Updater.reconcile(context, false);
         if (latest.equals(last)) return true;
-        prefs.edit().putString(KEY_LAST, latest).apply();
         // The first check only remembers the current version, so there is no notification
         // for a version that was already out when the app was installed.
         if (last == null) return true;
 
         Settings s = Settings.load(context);
-        if (s.canAutoBuild() && startAutoBuild(context, s)) {
-            DownloadJob.start(context, latest);
+        boolean started = false;
+        if (s.canAutoBuild()) {
+            // Same path as the button: never starts a second build for the same version.
+            String err = Updater.prepare(context, null, true);
+            started = err.isEmpty();
+        }
+        if (started) {
             Notify.show(context, Notify.ID_RELEASE, "Vyšla nová verze AAPS " + latest,
-                    "Sestavení jsem spustil. Až bude hotové, stáhnu ho"
-                            + (s.wifiOnly ? " přes Wi-Fi" : "") + " a dám ti vědět.", null);
+                    "Připravuji aktualizaci. Až bude stažená, dám ti vědět"
+                            + (s.wifiOnly ? " (stahuji jen přes Wi-Fi)" : "") + ".", null);
         } else {
             Notify.show(context, Notify.ID_RELEASE, "Vyšla nová verze AAPS " + latest,
-                    "Automatické sestavení ji do rána nahraje na Disk. Chceš ji hned? "
-                            + "Otevři aplikaci a spusť sestavení.", null);
+                    "Otevři Auto AAPS a ťukni na „Připravit aktualizaci“.", null);
         }
         return true;
-    }
-
-    /**
-     * Gets the fork ready (sync with nightscout/AndroidAPS, workflow in place) and starts
-     * "AAPS Auto Update". It builds fullRelease and aapsclientRelease of the newest version.
-     */
-    private static boolean startAutoBuild(Context context, Settings s) {
-        ForkSetup.ensure(context, s.user, s.token);
-        return GitHub.post("/repos/" + s.user + "/AndroidAPS/actions/workflows/aaps-auto-update.yml/dispatches",
-                s.token, "{\"ref\":\"master\"}");
     }
 
     /**
@@ -123,6 +127,16 @@ public class UpdateCheckJob extends JobService {
     /** The newest AAPS version this app has seen, or "" before the first check. */
     static String lastSeen(Context context) {
         return context.getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LAST, "");
+    }
+
+    /** Time of the last successful check, 0 when there was none yet. */
+    static long lastCheckOk(Context context) {
+        return context.getSharedPreferences(PREFS, MODE_PRIVATE).getLong(KEY_CHECKED, 0);
+    }
+
+    /** True when the last check could not reach GitHub. */
+    static boolean lastCheckFailed(Context context) {
+        return context.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_FAILED, false);
     }
 
     private static String fetchLatestTag() {
