@@ -65,6 +65,7 @@ public class UpdateCheckJob extends JobService {
 
     /** Returns false when the check could not run (no network etc.). */
     static synchronized boolean check(Context context) {
+        checkToken(context);
         String latest = fetchLatestTag();
         if (latest == null) return false;
         SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -93,6 +94,26 @@ public class UpdateCheckJob extends JobService {
     private static boolean startAutoBuild(Settings s) {
         return GitHub.post("/repos/" + s.user + "/AndroidAPS/actions/workflows/aaps-auto-update.yml/dispatches",
                 s.token, "{\"ref\":\"master\"}");
+    }
+
+    /**
+     * Uses the token every check. This keeps GitHub from deleting it as unused (after one year),
+     * and tells the user once when it stops working (expired or deleted).
+     */
+    private static void checkToken(Context context) {
+        Settings s = Settings.load(context);
+        if (s.token.isEmpty()) return;
+        int code = GitHub.status("/user", s.token);
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (code == 401) {
+            if (!prefs.getBoolean("token_bad", false)) {
+                prefs.edit().putBoolean("token_bad", true).apply();
+                Notify.show(context, Notify.ID_TOKEN, "Přístupový klíč GitHubu nefunguje",
+                        "Asi vypršel nebo byl smazán. Vytvoř nový podle návodu v aplikaci a znovu se přihlas.", null);
+            }
+        } else if (code == 200) {
+            prefs.edit().putBoolean("token_bad", false).apply();
+        }
     }
 
     private static String fetchLatestTag() {

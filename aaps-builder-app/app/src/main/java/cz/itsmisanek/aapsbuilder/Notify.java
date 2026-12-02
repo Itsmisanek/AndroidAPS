@@ -14,6 +14,7 @@ final class Notify {
     private static final String CHANNEL_ID = "aaps_release";
     static final int ID_RELEASE = 1;
     static final int ID_READY = 2;
+    static final int ID_TOKEN = 50;
 
     private Notify() {
     }

@@ -19,6 +19,19 @@ final class GitHub {
         return request("GET", path, token, null);
     }
 
+    /** Returns the HTTP status code of a GET, or -1 when there is no answer. */
+    static int status(String path, String token) {
+        HttpURLConnection c = null;
+        try {
+            c = open(API + path, token);
+            return c.getResponseCode();
+        } catch (IOException e) {
+            return -1;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     static boolean post(String path, String token, String json) {
         return request("POST", path, token, json) != null;
     }
