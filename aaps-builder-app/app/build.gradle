@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'cz.itsmisanek.aapsbuilder'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'cz.itsmisanek.aapsbuilder'
+        minSdk 24
+        targetSdk 35
+        // CI passes the run number, so every build is a newer version that installs over the old one.
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName "1.0.${project.findProperty('versionCode') ?: '1'}"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

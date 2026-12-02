@@ -6,9 +6,11 @@ on:
       tagName:
         description: 'Select AAPS Version'
         required: true
-        default: '4.0.1'
+        default: 'latest'
         type: choice
         options:
+          # latest = newest stable release of nightscout/AndroidAPS, found at run time
+          - latest
           # ── 4.0.x (JDK 21) ──────────────────────────────
           - 4.0.1
           - 4.0.0
@@ -208,17 +210,32 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Resolve AAPS version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tagName }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ "$TAG" = "latest" ]; then
+            TAG=$(gh api repos/nightscout/AndroidAPS/releases/latest --jq '.tag_name')
+            echo "ℹ️ Latest upstream release: $TAG"
+          fi
+          if ! [[ "$TAG" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "❌ Unexpected tag name: $TAG"
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
       - name: Fetch selected tag from upstream
         run: |
           git remote add upstream https://github.com/nightscout/AndroidAPS.git || true
-          git fetch upstream refs/tags/${{ github.event.inputs.tagName }}:refs/tags/${{ github.event.inputs.tagName }}
-          echo "✅ Tag ${{ github.event.inputs.tagName }} fetched from upstream."
+          git fetch upstream "refs/tags/$TAG:refs/tags/$TAG"
+          echo "✅ Tag $TAG fetched from upstream."
 
       - name: Determine JVM version from tag
         run: |
           # jdk-map.json must be read before switching to the upstream tag,
           # as the upstream tag does not contain this file.
-          TAG="${{ github.event.inputs.tagName }}"
           JAVA_VERSION=$(jq -r '.default' .github/jdk-map.json)
           while IFS=$'\t' read -r pattern jdk; do
             if [[ "$TAG" == $pattern ]]; then
@@ -231,8 +248,8 @@ jobs:
 
       - name: Switch to selected tag
         run: |
-          git checkout refs/tags/${{ github.event.inputs.tagName }}
-          echo "✅ Checked out tag ${{ github.event.inputs.tagName }}"
+          git checkout "refs/tags/$TAG"
+          echo "✅ Checked out tag $TAG"
 
       - name: Set BUILD_VARIANT
         run: |
