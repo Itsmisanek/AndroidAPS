@@ -75,8 +75,8 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
-        public void save(String user, String token, boolean autoBuild, String variant, boolean wifiOnly) {
-            Settings.save(MainActivity.this, user, token, autoBuild, variant, wifiOnly);
+        public void save(String user, String token, boolean autoBuild, String variants, boolean wifiOnly) {
+            Settings.save(MainActivity.this, user, token, autoBuild, variants, wifiOnly);
         }
 
         @JavascriptInterface

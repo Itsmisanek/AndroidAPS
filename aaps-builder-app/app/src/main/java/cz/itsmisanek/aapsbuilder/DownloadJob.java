@@ -17,6 +17,8 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -32,7 +34,7 @@ public class DownloadJob extends JobService {
 
     /** Starts waiting for the given version. */
     static void start(Context context, String tag) {
-        context.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+        context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear()
                 .putString("tag", tag).putLong("since", System.currentTimeMillis()).apply();
         schedule(context, RETRY_MS);
     }
@@ -73,49 +75,56 @@ public class DownloadJob extends JobService {
         String tag = prefs.getString("tag", null);
         if (tag == null) return;
         Settings s = Settings.load(context);
-        if (s.user.isEmpty() || s.token.isEmpty()) {
+        if (s.user.isEmpty() || s.token.isEmpty() || s.variants.isEmpty()) {
             prefs.edit().clear().apply();
             return;
         }
-        String name = "aaps-" + tag + "-" + s.variant;
-        String label = Settings.VARIANT_FULL.equals(s.variant) ? "AAPS" : "AAPSClient";
-        try {
-            String json = GitHub.get("/repos/" + s.user + "/AndroidAPS/actions/artifacts?per_page=5&name=" + name, s.token);
-            String url = null;
-            if (json != null) {
-                JSONArray list = new JSONObject(json).optJSONArray("artifacts");
-                for (int i = 0; list != null && i < list.length(); i++) {
-                    JSONObject a = list.getJSONObject(i);
-                    if (!a.optBoolean("expired")) {
-                        url = a.getString("archive_download_url");
-                        break;
-                    }
+        // Variants already downloaded for this tag, so a retry only fetches the rest.
+        Set<String> done = new HashSet<>(prefs.getStringSet("done", new HashSet<>()));
+        int id = Notify.ID_READY;
+        for (String variant : s.variants) {
+            id++;
+            if (done.contains(variant)) continue;
+            try {
+                String url = findArtifact(s, "aaps-" + tag + "-" + variant);
+                if (url != null && download(context, url, s.token, variant)) {
+                    done.add(variant);
+                    prefs.edit().putStringSet("done", done).apply();
+                    Intent install = new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(ApkProvider.apkUri(variant), ApkProvider.MIME)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Notify.show(context, id, Settings.label(variant) + " " + tag + " je stažená",
+                            "Ťukni pro instalaci. Na Google Disku je taky, ve složce AAPS / " + tag + ".", install);
                 }
+            } catch (Exception ignored) {
+                // try again later
             }
-            if (url != null && download(context, url, s.token)) {
-                prefs.edit().clear().apply();
-                Intent install = new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(ApkProvider.apkUri(), ApkProvider.MIME)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                Notify.show(context, Notify.ID_READY, label + " " + tag + " je stažená",
-                        "Ťukni pro instalaci. Na Google Disku je taky, ve složce AAPS / " + tag + ".", install);
-                return;
-            }
-        } catch (Exception ignored) {
-            // try again later
         }
-        if (System.currentTimeMillis() - prefs.getLong("since", 0) > GIVE_UP_MS) {
+        if (done.containsAll(s.variants)) {
             prefs.edit().clear().apply();
-            Notify.show(context, Notify.ID_READY, label + " " + tag + " se nepodařilo stáhnout",
+        } else if (System.currentTimeMillis() - prefs.getLong("since", 0) > GIVE_UP_MS) {
+            prefs.edit().clear().apply();
+            Notify.show(context, Notify.ID_READY, "AAPS " + tag + " se nepodařilo stáhnout",
                     "Podívej se do aplikace, jestli sestavení proběhlo. Hotové APK najdeš i na Google Disku.", null);
         } else {
             schedule(context, RETRY_MS);
         }
     }
 
+    private static String findArtifact(Settings s, String name) throws Exception {
+        String json = GitHub.get("/repos/" + s.user + "/AndroidAPS/actions/artifacts?per_page=5&name=" + name, s.token);
+        if (json == null) return null;
+        JSONArray list = new JSONObject(json).optJSONArray("artifacts");
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject a = list.getJSONObject(i);
+            if (!a.optBoolean("expired")) return a.getString("archive_download_url");
+        }
+        return null;
+    }
+
     /** Downloads the artifact zip and keeps the first .apk inside it. */
-    private static boolean download(Context context, String url, String token) throws Exception {
-        File tmp = new File(context.getFilesDir(), "download.tmp");
+    private static boolean download(Context context, String url, String token, String variant) throws Exception {
+        File tmp = new File(context.getFilesDir(), "download-" + variant + ".tmp");
         HttpURLConnection c = GitHub.openDownload(url, token);
         boolean found = false;
         try (InputStream in = c.getInputStream(); ZipInputStream zip = new ZipInputStream(in)) {
@@ -133,6 +142,6 @@ public class DownloadJob extends JobService {
         } finally {
             c.disconnect();
         }
-        return found && tmp.renameTo(ApkProvider.apkFile(context));
+        return found && tmp.renameTo(ApkProvider.apkFile(context, variant));
     }
 }

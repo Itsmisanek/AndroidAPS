@@ -15,15 +15,25 @@ import java.io.FileNotFoundException;
 /** Gives the package installer read access to the one downloaded APK. */
 public class ApkProvider extends ContentProvider {
     static final String AUTHORITY = "cz.itsmisanek.aapsbuilder.apk";
-    static final String FILE_NAME = "aaps.apk";
     static final String MIME = "application/vnd.android.package-archive";
 
-    static File apkFile(Context context) {
-        return new File(context.getFilesDir(), FILE_NAME);
+    private static String fileName(String variant) {
+        return "aaps-" + variant + ".apk";
     }
 
-    static Uri apkUri() {
-        return Uri.parse("content://" + AUTHORITY + "/" + FILE_NAME);
+    static File apkFile(Context context, String variant) {
+        return new File(context.getFilesDir(), fileName(variant));
+    }
+
+    static Uri apkUri(String variant) {
+        return Uri.parse("content://" + AUTHORITY + "/" + fileName(variant));
+    }
+
+    /** Only files named aaps-VARIANT.apk in the app's files folder are served. */
+    private File fileFor(Uri uri) throws FileNotFoundException {
+        String name = uri.getLastPathSegment();
+        if (name == null || !name.matches("aaps-[A-Za-z0-9]+\\.apk")) throw new FileNotFoundException();
+        return new File(getContext().getFilesDir(), name);
     }
 
     @Override
@@ -33,8 +43,7 @@ public class ApkProvider extends ContentProvider {
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        if (!FILE_NAME.equals(uri.getLastPathSegment())) throw new FileNotFoundException();
-        return ParcelFileDescriptor.open(apkFile(getContext()), ParcelFileDescriptor.MODE_READ_ONLY);
+        return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override
@@ -44,9 +53,12 @@ public class ApkProvider extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
-        File f = apkFile(getContext());
         MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
-        c.addRow(new Object[]{FILE_NAME, f.length()});
+        try {
+            File f = fileFor(uri);
+            c.addRow(new Object[]{f.getName(), f.length()});
+        } catch (FileNotFoundException ignored) {
+        }
         return c;
     }
 

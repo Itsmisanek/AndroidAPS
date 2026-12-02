@@ -36,6 +36,7 @@ details{margin-top:10px}
 summary{cursor:pointer;color:var(--go);font-weight:600}
 .chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:10px 0}
 .chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
+.chk .small{font-size:14px}
 </style>
 </head>
 <body>
@@ -65,10 +66,10 @@ summary{cursor:pointer;color:var(--go);font-weight:600}
 
 <section id="build" hidden>
   <div class="who"><h2 id="whoName">Sestavení</h2><button class="alt" id="logout">Odhlásit</button></div>
-  <div class="row">
-    <div><label for="ver">Verze</label><select id="ver"></select></div>
-    <div><label for="variant">Typ</label><select id="variant"></select></div>
-  </div>
+  <label for="ver">Verze</label><select id="ver"></select>
+  <label>Co sestavit (můžeš zaškrtnout víc, sestaví se všechny)</label>
+  <div id="variants"></div>
+  <details><summary>Další typy (testovací verze)</summary><div id="variantsMore"></div></details>
   <p class="small" id="latest"></p>
   <button id="runBtn">Spustit sestavení</button>
   <div id="runMsg"></div>
@@ -77,11 +78,9 @@ summary{cursor:pointer;color:var(--go);font-weight:600}
 <section id="auto" hidden>
   <h2>Nová verze AAPS</h2>
   <label class="chk"><input type="checkbox" id="autoBuild"> Až vyjde nová verze, sama ji sestav a stáhni do telefonu</label>
-  <label for="dlVariant">Co stáhnout do tohoto telefonu</label>
-  <select id="dlVariant">
-    <option value="aapsclientRelease">AAPSClient (telefon rodiče)</option>
-    <option value="fullRelease">AAPS plná verze (telefon dítěte)</option>
-  </select>
+  <label>Které aplikace stáhnout do tohoto telefonu</label>
+  <label class="chk"><input type="checkbox" id="dlClient"> <span>AAPSClient<br><span class="small">sledování dítěte, pro telefon rodiče</span></span></label>
+  <label class="chk"><input type="checkbox" id="dlFull"> <span>AAPS plná verze<br><span class="small">řídí pumpu, pro telefon dítěte</span></span></label>
   <label>Stahovat přes</label>
   <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
   <label class="chk"><input type="radio" name="net" id="netAny" value="any"> Wi-Fi i mobilní data</label>
@@ -146,7 +145,7 @@ async function login(){
     const yml=new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g,"")),c=>c.charCodeAt(0)));
     const v=parseOptions(yml,"tagName"),b=parseOptions(yml,"buildVariant");
     if(!v||!b||!v.opts.length)throw new Error("V AAPS CI jsem nenašel seznam verzí.");
-    fill("ver",v,store.get("ver"));fill("variant",b,store.get("variant"));
+    fill("ver",v,store.get("ver"));fillVariants(b);
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
     $("login").hidden=true;$("build").hidden=false;$("runs").hidden=false;$("auto").hidden=false;
@@ -158,12 +157,26 @@ async function login(){
   }finally{$("loginBtn").disabled=false}
 }
 
+const VLABEL={fullRelease:["AAPS plná verze","řídí pumpu, telefon dítěte"],aapsclientRelease:["AAPSClient","sledování, telefon rodiče"],aapsclient2Release:["AAPSClient 2","sledování, druhý rodič"],pumpcontrolRelease:["PumpControl","jen ovládání pumpy, bez smyčky"]};
+function fillVariants(b){
+  let saved=[];try{saved=JSON.parse(store.get("variants")||"[]")}catch(e){}
+  if(!saved.length)saved=[store.get("variant")||b.def||"fullRelease"];
+  const box=v=>{const l=VLABEL[v]||[v.replace(/Debug$/,"")+" (testovací)","ladicí verze, běžně nepotřebuješ"];
+    return `<label class="chk"><input type="checkbox" value="${esc(v)}"${saved.includes(v)?" checked":""}> <span>${esc(l[0])}<br><span class="small">${esc(l[1])} · ${esc(v)}</span></span></label>`};
+  $("variants").innerHTML=b.opts.filter(v=>!/Debug$/.test(v)).map(box).join("");
+  $("variantsMore").innerHTML=b.opts.filter(v=>/Debug$/.test(v)).map(box).join("");
+  document.querySelectorAll("#variants input,#variantsMore input").forEach(i=>i.onchange=()=>say("runMsg",""));
+}
+const pickedVariants=()=>[...document.querySelectorAll("#variants input:checked,#variantsMore input:checked")].map(i=>i.value);
 async function run(){
   $("runBtn").disabled=true;say("runMsg","Spouštím…");
-  store.set("ver",$("ver").value);store.set("variant",$("variant").value);
+  const vs=pickedVariants();
+  if(!vs.length){say("runMsg","Zaškrtni aspoň jeden typ.",1);$("runBtn").disabled=false;return}
+  store.set("ver",$("ver").value);store.set("variants",JSON.stringify(vs));
   try{
-    await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{tagName:$("ver").value,buildVariant:$("variant").value}})});
-    say("runMsg",`Spuštěno: ${$("ver").value}, ${$("variant").value}. Trvá asi 15 minut, stav uvidíš níž.`);
+    // One run per type. GitHub runs them side by side.
+    for(const v of vs)await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{tagName:$("ver").value,buildVariant:v}})});
+    say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut, stav uvidíš níž.`);
     setTimeout(loadRuns,4000);
   }catch(e){
     say("runMsg",e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write.":"Nepodařilo se spustit: "+e.message,1);
@@ -184,13 +197,14 @@ async function loadRuns(){
   }catch(e){$("runList").textContent="Stav se nepodařilo načíst: "+e.message}
 }
 
-const autoGet=()=>({autoBuild:$("autoBuild").checked,variant:$("dlVariant").value,wifiOnly:!$("netAny").checked});
-function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.variant,a.wifiOnly)}catch(e){}}
-{let a={autoBuild:false,variant:"aapsclientRelease",wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
-$("autoBuild").checked=a.autoBuild;$("dlVariant").value=a.variant;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
-["autoBuild","dlVariant","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
+const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wifiOnly:!$("netAny").checked});
+function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.join(","),a.wifiOnly)}catch(e){}}
+{let a={autoBuild:false,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
+if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
+$("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$(a.wifiOnly?"netWifi":"netAny").checked=true;}
+["autoBuild","dlFull","dlClient","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
 // A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
-["ver","variant"].forEach(id=>$(id).addEventListener("change",()=>say("runMsg","")));
+$("ver").addEventListener("change",()=>say("runMsg",""));
 $("loginBtn").onclick=login;$("runBtn").onclick=run;
 $("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("auto").hidden=true;clearInterval(timer);$("token").value="";$("login").hidden=false;$("build").hidden=true;$("runs").hidden=true};
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
