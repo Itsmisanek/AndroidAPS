@@ -60,6 +60,36 @@ nav button{margin:0;color:var(--mute);min-height:62px;border-radius:0;background
 nav button .ico{font-size:20px;line-height:1}
 nav button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
 .who span{font-size:16px}
+#guide{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.gwrap{max-width:560px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 32px}
+.ghead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}
+.ghead b{font-size:20px}
+.gx{width:44px;min-height:44px;margin:0;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:18px}
+.hlt{color:var(--go);font-weight:700}
+.step{display:grid;grid-template-columns:34px 1fr;gap:12px;margin-top:22px}
+.sn{width:34px;height:34px;border-radius:50%;background:var(--go);color:var(--goInk);display:grid;place-items:center;font-weight:800}
+.sb h3{margin:4px 0 8px;font-size:18px}
+.sb p{margin:8px 0}
+code{background:var(--card);padding:1px 6px;border-radius:6px}
+.mock{background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:12px;font:14px/1.4 -apple-system,system-ui,sans-serif;color:#e6edf3}
+.mock.mine{background:var(--card);border-color:var(--line)}
+.mt{font-weight:700;margin-bottom:8px}
+.ml{font-size:13px;color:#9198a1;margin:8px 0 4px}
+.mi{border:1px solid #30363d;border-radius:6px;padding:7px 10px;background:#010409}
+.mr{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px}
+.rd{width:14px;height:14px;border-radius:50%;border:2px solid #9198a1;flex:none}
+.rd.on{border:4px solid #2f81f7}
+.mp{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:6px;margin-top:6px;background:#151b23}
+.mb2{display:inline-block;padding:6px 10px;border:1px solid #30363d;border-radius:6px}
+.mb3{background:#238636;color:#fff;border-radius:6px;padding:8px;text-align:center;font-weight:600}
+.mb4{background:var(--go);color:var(--goInk);border-radius:8px;padding:8px;text-align:center;font-weight:700;margin-top:10px}
+.mtok{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 10px;border-radius:6px;background:#0f2a18;border:1px solid #238636;font-family:monospace}
+.cp{padding:2px 8px;border-radius:6px}
+.warn2{margin-top:8px;font-size:12px;color:#e3b341}
+.sel{white-space:nowrap}
+.dim{color:#9198a1}
+.hl{outline:2px solid var(--go);outline-offset:1px;box-shadow:0 0 0 5px rgba(255,138,0,.18)}
+.bad2{color:#ff9aa5;font-weight:600}
 </style>
 </head>
 <body>
@@ -74,17 +104,7 @@ nav button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
   <input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_…">
   <button id="loginBtn">Přihlásit</button>
   <div id="loginMsg"></div>
-  <details>
-    <summary>Jak získat přístupový klíč</summary>
-    <ol class="small">
-      <li>Otevři <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">github.com/settings/personal-access-tokens/new</a> (přihlášený do GitHubu).</li>
-      <li>Token name: <b>AAPS Builder</b>. Expiration: nejdelší, co jde.</li>
-      <li>Repository access: <b>Only select repositories</b> a vyber <b>AndroidAPS</b>.</li>
-      <li>Permissions → Repository permissions: <b>Actions</b> nastav na <b>Read and write</b>. (Contents a Metadata stačí Read-only.)</li>
-      <li>Ťukni <b>Generate token</b> a klíč zkopíruj sem.</li>
-    </ol>
-    <p class="small">GitHub heslo aplikacím nedovolí, proto klíč. Uloží se jen v tomhle telefonu a jde jen o tvůj fork AndroidAPS.</p>
-  </details>
+  <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
 </section>
 
 <!-- Tab 1: overview -->
@@ -129,12 +149,85 @@ nav button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
   <p class="small">Tlačítko „Otevřít Google Disk“ pak otevře rovnou tuhle složku.</p>
 
   <h2 class="gap">Účet a aplikace</h2>
+  <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
   <div class="who"><span>Přihlášen jako <b id="whoName"></b></span><button class="alt" id="logout">Odhlásit</button></div>
   <p class="small">Verze aplikace <b id="fApp">–</b>. Nová verze aplikace je vždy na Disku v <b>AAPS / AAPS Builder / aaps-builder.apk</b>. Nainstaluj ji přes starou, přihlášení zůstane.</p>
 </section>
 
 </main>
 
+
+<!-- Picture guide: how to make the GitHub access token. Shown on first start and from Settings. -->
+<div id="guide" hidden>
+  <div class="gwrap">
+    <div class="ghead"><b>Návod: přístupový klíč</b><button class="gx" id="guideClose" aria-label="Zavřít">✕</button></div>
+    <p class="small">Aplikace potřebuje od GitHubu přístupový klíč, aby mohla spouštět sestavení. Vyrobíš ho jednou, trvá to asi 2 minuty. Obrázky ukazují, kam ťuknout (<span class="hlt">oranžově</span>).</p>
+
+    <div class="step"><div class="sn">1</div><div class="sb">
+      <h3>Otevři stránku pro nový klíč</h3>
+      <p>Ťukni na tlačítko. Otevře se GitHub. Když chce přihlásit, přihlas se svým účtem.</p>
+      <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank">Otevřít GitHub: nový klíč</a>
+      <p class="small">Adresa: github.com/settings/personal-access-tokens/new</p>
+    </div></div>
+
+    <div class="step"><div class="sn">2</div><div class="sb">
+      <h3>Název a platnost</h3>
+      <div class="mock">
+        <div class="mt">New fine-grained personal access token</div>
+        <div class="ml">Token name *</div><div class="mi hl">AAPS Builder</div>
+        <div class="ml">Expiration *</div><div class="mi hl sel">No expiration ▾</div>
+      </div>
+      <p><b>Token name:</b> napiš <code>AAPS Builder</code>.<br><b>Expiration:</b> vyber <b>No expiration</b>. Když tam není, dej <b>Custom</b> a datum za rok.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">3</div><div class="sb">
+      <h3>Jen tvůj repozitář AndroidAPS</h3>
+      <div class="mock">
+        <div class="mt">Repository access</div>
+        <div class="mr"><span class="rd"></span>Public repositories</div>
+        <div class="mr"><span class="rd"></span>All repositories</div>
+        <div class="mr hl"><span class="rd on"></span>Only select repositories</div>
+        <div class="mi hl sel">Select repositories ▾ &nbsp;<b>AndroidAPS</b></div>
+      </div>
+      <p>Ťukni na <b>Only select repositories</b>, pak na <b>Select repositories</b> a vyber <b>AndroidAPS</b>.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">4</div><div class="sb">
+      <h3>Oprávnění</h3>
+      <div class="mock">
+        <div class="mt">Permissions</div>
+        <div class="mb2 hl">+ Add permissions</div>
+        <div class="mp hl"><span>Actions</span><span class="sel">Read and write ▾</span></div>
+        <div class="mp hl"><span>Contents</span><span class="sel">Read-only ▾</span></div>
+        <div class="mp"><span>Metadata</span><span class="dim">Read-only</span></div>
+      </div>
+      <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b> a <b>Contents</b>.<br>U <b>Actions</b> nastav <b>Read and write</b>, u <b>Contents</b> nech <b>Read-only</b>. Metadata se nastaví samo. Nic jiného neměň.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">5</div><div class="sb">
+      <h3>Vytvoř a zkopíruj klíč</h3>
+      <div class="mock">
+        <div class="mb3 hl">Generate token</div>
+        <div class="mtok"><span>github_pat_11AB…</span><span class="cp hl">⧉</span></div>
+        <div class="warn2">Make sure to copy your token now. You won't be able to see it again!</div>
+      </div>
+      <p>Sjeď dolů a ťukni na zelené <b>Generate token</b>, pak to potvrď. Objeví se dlouhý kód <code>github_pat_…</code>. Ťukni na ikonku <b>kopírovat</b> ⧉ vedle něj.</p>
+      <p class="bad2">⚠️ Kód se ukáže jen jednou. Nefoť ho a nikomu ho neposílej.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">6</div><div class="sb">
+      <h3>Vlož ho sem do aplikace</h3>
+      <div class="mock mine">
+        <div class="ml">GitHub účet</div><div class="mi hl">Itsmisanek</div>
+        <div class="ml">Přístupový klíč (token)</div><div class="mi hl">••••••••••••</div>
+        <div class="mb4">Přihlásit</div>
+      </div>
+      <p>Do <b>GitHub účet</b> napiš své jméno na GitHubu. Do <b>Přístupový klíč</b> podrž prst a dej <b>Vložit</b>. Ťukni <b>Přihlásit</b>.</p>
+    </div></div>
+
+    <button id="guideDone">Rozumím, jdu na to</button>
+  </div>
+</div>
 <nav id="nav" hidden>
   <button data-tab="prehled"><span class="ico">◉</span>Přehled</button>
   <button data-tab="sestavit"><span class="ico">▶</span>Sestavit</button>
@@ -268,6 +361,12 @@ $("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
 $("drive").value=store.get("drive")||"";$("drive").oninput=driveSet;driveSet();
 $("user").value=user;$("token").value=token;
+function openGuide(){$("guide").hidden=false;$("guide").scrollTop=0}
+function closeGuide(){$("guide").hidden=true;store.set("guideSeen","1")}
+document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=openGuide);
+$("guideClose").onclick=closeGuide;$("guideDone").onclick=closeGuide;
+// First start: nobody is logged in yet, so show the guide straight away.
+if(!(user&&token)&&!store.get("guideSeen"))openGuide();
 if(user&&token)login();
 }
 </script>
