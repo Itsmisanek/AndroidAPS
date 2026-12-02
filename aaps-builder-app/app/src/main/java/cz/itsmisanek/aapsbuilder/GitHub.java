@@ -134,7 +134,7 @@ final class GitHub {
         c.setReadTimeout(60000);
         c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-        c.setRequestProperty("User-Agent", "AAPS-Builder");
+        c.setRequestProperty("User-Agent", "Auto-AAPS");
         if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         return c;
     }

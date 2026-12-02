@@ -1,8 +1,8 @@
-name: AAPS Builder App
+name: Auto AAPS App
 
-# Builds the "AAPS Builder" Android app from aaps-builder-app/, signs it with
+# Builds the "Auto AAPS" Android app from aaps-builder-app/, signs it with
 # the same key as AAPS (KEYSTORE_SET) and puts it on Google Drive, always at
-# AAPS/AUTO AAPS/aaps-builder.apk, replacing the previous version.
+# AAPS/AUTO AAPS/auto-aaps.apk, replacing the previous version.
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build AAPS Builder
+    name: Build Auto AAPS
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -85,16 +85,16 @@ jobs:
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
-          cp aaps-builder-app/app/build/outputs/apk/release/*.apk aaps-builder.apk
-          ls -la aaps-builder.apk
+          cp aaps-builder-app/app/build/outputs/apk/release/*.apk auto-aaps.apk
+          ls -la auto-aaps.apk
 
       - name: Keep a copy on the run page
         uses: actions/upload-artifact@v4
         with:
-          name: aaps-builder
-          path: aaps-builder.apk
+          name: auto-aaps
+          path: auto-aaps.apk
 
-      - name: Upload to Google Drive (AAPS/AUTO AAPS/aaps-builder.apk)
+      - name: Upload to Google Drive (AAPS/AUTO AAPS/auto-aaps.apk)
         run: |
           set -e
           API=https://www.googleapis.com/drive/v3/files
@@ -114,20 +114,20 @@ jobs:
           }
           AAPS=$(folder "AAPS" "")
           APP=$(folder "AUTO AAPS" "$AAPS")
-          OLD=$(curl -s -H "$AUTH" "$API?q=$(q "name='aaps-builder.apk' and '$APP' in parents and trashed=false")&fields=files(id)" | jq -r '.files[0].id')
+          OLD=$(curl -s -H "$AUTH" "$API?q=$(q "name='auto-aaps.apk' and '$APP' in parents and trashed=false")&fields=files(id)" | jq -r '.files[0].id')
           if [ -n "$OLD" ] && [ "$OLD" != "null" ]; then
             # Update the same file in place, so its Drive link never changes.
             CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X PATCH -H "$AUTH" \
               -H "Content-Type: application/vnd.android.package-archive" \
-              --data-binary @aaps-builder.apk \
+              --data-binary @auto-aaps.apk \
               "https://www.googleapis.com/upload/drive/v3/files/$OLD?uploadType=media")
           else
             CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST -H "$AUTH" \
-              -F "metadata={\"name\":\"aaps-builder.apk\",\"parents\":[\"$APP\"]};type=application/json;charset=UTF-8" \
-              -F "file=@aaps-builder.apk;type=application/vnd.android.package-archive" \
+              -F "metadata={\"name\":\"auto-aaps.apk\",\"parents\":[\"$APP\"]};type=application/json;charset=UTF-8" \
+              -F "file=@auto-aaps.apk;type=application/vnd.android.package-archive" \
               "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart")
           fi
           if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
             echo "❌ Upload failed ($CODE)"; cat /tmp/r.json; exit 1
           fi
-          echo "✅ AAPS/AUTO AAPS/aaps-builder.apk updated (version 1.0.${{ github.run_number }})."
+          echo "✅ AAPS/AUTO AAPS/auto-aaps.apk updated (version 1.0.${{ github.run_number }})."

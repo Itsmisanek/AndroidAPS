@@ -95,8 +95,8 @@ final class ForkSetup {
         if (oldSha == null || !oldSha.equals(gitBlobSha(wanted))) {
             JSONObject put = new JSONObject();
             try {
-                put.put("message", oldSha == null ? "Add AAPS Auto Update workflow (AAPS Builder app)"
-                        : "Update AAPS Auto Update workflow (AAPS Builder app)");
+                put.put("message", oldSha == null ? "Add AAPS Auto Update workflow (Auto AAPS app)"
+                        : "Update AAPS Auto Update workflow (Auto AAPS app)");
                 put.put("content", Base64.encodeToString(wanted, Base64.NO_WRAP));
                 put.put("branch", branch);
                 if (oldSha != null) put.put("sha", oldSha);
