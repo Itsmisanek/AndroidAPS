@@ -3,35 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#2a1640">
 <title>AAPS Builder</title>
 <style>
-:root{color-scheme:dark;accent-color:#2f81f7;--top:#161b22;--lime:#79b8ff;--coral:#f85149;--bg:#0d1117;--ink:#e6edf3;--mute:#9198a1;--line:#30363d;--card:#161b22;--go:#2f6feb}
+:root{color-scheme:dark;accent-color:#ff9a1f;--top:#2a1640;--lime:#ffb547;--coral:#ff5d6c;--bg:#170d22;--ink:#f3ecf8;--mute:#b4a3c4;--line:#3f2a56;--card:#231433;--go:#ff8a00;--goInk:#1c0f26;--purple:#8a3ffc}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 .wrap{max-width:560px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
-header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 22px) 0 18px;border-bottom:3px solid var(--go)}
-h1{font-size:32px;line-height:1.1;margin:0 0 4px;letter-spacing:-.02em}
+header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 0 12px;border-bottom:3px solid var(--go);background:linear-gradient(90deg,#3b1259,#2a1640)}
+h1{font-size:22px;line-height:1.1;margin:0;letter-spacing:-.01em}
 header p{margin:0;color:var(--lime)}
-.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:14px;font-size:14px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 18px}
+.facts>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.facts .wide{grid-column:1/-1;background:#16331f;border-color:#3fb950}
+.facts>div:first-child{border-color:var(--purple);background:#2c1645}
+.facts>div:first-child b{color:#c9a8ff}
 .facts div{display:flex;flex-direction:column;min-width:0}
 .facts span{color:var(--mute)}
-.facts b{color:var(--ink);font-weight:600}
+.facts span{font-size:13px}
+.facts b{color:var(--ink);font-weight:700;font-size:20px}
 .facts .new{color:#3fb950}
 section{border-bottom:1px solid var(--line);padding:18px 0}
 h2{font-size:20px;margin:0 0 10px}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 input,select{width:100%;font:16px system-ui,sans-serif;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:48px}
-button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:14px;border:0;border-radius:12px;background:var(--go);color:#fff;font:600 17px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:14px;border:0;border-radius:12px;background:var(--go);color:var(--goInk);font:600 17px system-ui,sans-serif;text-decoration:none;cursor:pointer}
 button.alt,.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 button:disabled{opacity:.6}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.msg{margin-top:12px;padding:12px;border-radius:10px;background:var(--card);border-left:4px solid var(--go);font-size:15px}
+.msg{margin-top:12px;padding:12px;border-radius:10px;background:#16331f;border-left:4px solid #3fb950;font-size:15px}
+.msg.err{background:#3a1520}
 .msg.err{border-color:var(--coral)}
 .who{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .who button{width:auto;min-height:40px;margin:0;padding:0 14px;font-size:15px}
-.run{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
-.run:first-child{border-top:0}
+.run{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+.run b{color:var(--ink)}
+.run.r-ok{border-left:5px solid #3fb950}.run.r-bad{border-left:5px solid var(--coral);background:#2e1222}.run.r-wait{border-left:5px solid #e3b341;background:#2e2414}
+
 .dot{width:22px;height:22px;border-radius:50%;margin-top:2px}
 .ok{background:#3fb950}.bad{background:var(--coral)}.wait{background:#d4a72c;animation:p 1.2s infinite}
 @keyframes p{50%{opacity:.35}}
@@ -43,17 +52,18 @@ a{color:var(--lime)}
 .chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:10px 0}
 .chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
 .chk .small{font-size:14px}
+main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+section{border-bottom:0}
+h2.gap{margin-top:28px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--top);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{margin:0;color:var(--mute);min-height:62px;border-radius:0;background:transparent;color:var(--mute);flex-direction:column;gap:2px;font-size:13px;font-weight:600}
+nav button .ico{font-size:20px;line-height:1}
+nav button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
+.who span{font-size:16px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1>AAPS Builder</h1><p>Sestavení AAPS z GitHubu jedním ťuknutím</p>
-  <div class="facts" id="facts" hidden>
-    <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
-    <div id="fNewRow" hidden><span>Nová verze</span><b id="fNew" class="new"></b></div>
-    <div><span>Nejnovější vydaná</span><b id="fLatest">–</b></div>
-    <div><span>Verze aplikace</span><b id="fApp">–</b></div>
-  </div>
-</div></header>
+<header><div class="wrap"><h1>AAPS Builder</h1></div></header>
 <main class="wrap">
 
 <section id="login">
@@ -77,44 +87,59 @@ a{color:var(--lime)}
   </details>
 </section>
 
-<section id="build" hidden>
-  <div class="who"><h2 id="whoName">Sestavení</h2><button class="alt" id="logout">Odhlásit</button></div>
+<!-- Tab 1: overview -->
+<section class="tab" id="tab-prehled" hidden>
+  <div class="facts" id="facts">
+    <div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div>
+    <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
+    <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
+  </div>
+  <h2>Poslední sestavení</h2>
+  <div id="runList" class="small">Načítám…</div>
+  <a class="btn alt" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
+  <p class="small">Hotové AAPS je na Disku ve složce <b>AAPS / verze</b>. Na dětském telefonu instaluj z aplikace Disk.</p>
+</section>
+
+<!-- Tab 2: manual build -->
+<section class="tab" id="tab-sestavit" hidden>
+  <h2>Sestavit teď</h2>
   <label for="ver">Verze</label><select id="ver"></select>
-  <label>Co sestavit (můžeš zaškrtnout víc, sestaví se všechny)</label>
+  <label>Co sestavit (můžeš zaškrtnout víc)</label>
   <div id="variants"></div>
   <details><summary>Další typy (testovací verze)</summary><div id="variantsMore"></div></details>
   <button id="runBtn">Spustit sestavení</button>
   <div id="runMsg"></div>
 </section>
 
-<section id="auto" hidden>
-  <h2>Automaticky, až vyjde nová verze</h2>
-  <p class="small">Tahle část nesouvisí s tlačítkem nahoře. Nahoře sestavuješ ručně hned teď. Tady nastavíš, co se stane samo, až příště vyjde nová verze AAPS.</p>
-  <label class="chk"><input type="checkbox" id="autoBuild"> Až vyjde nová verze, sama ji sestav a stáhni do telefonu</label>
-  <label>Které aplikace stáhnout do tohoto telefonu</label>
+<!-- Tab 3: settings -->
+<section class="tab" id="tab-nastaveni" hidden>
+  <h2>Až vyjde nová verze</h2>
+  <p class="small">O nové verzi AAPS tě aplikace upozorní vždy. Tady nastavíš, jestli ji má i sama sestavit a stáhnout.</p>
+  <label class="chk"><input type="checkbox" id="autoBuild"> Sama sestav a stáhni do telefonu</label>
+  <label>Stáhnout</label>
   <label class="chk"><input type="checkbox" id="dlClient"> <span>AAPSClient<br><span class="small">sledování dítěte, pro telefon rodiče</span></span></label>
   <label class="chk"><input type="checkbox" id="dlFull"> <span>AAPS plná verze<br><span class="small">řídí pumpu, pro telefon dítěte</span></span></label>
   <label>Stahovat přes</label>
   <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
   <label class="chk"><input type="radio" name="net" id="netAny" value="any"> Wi-Fi i mobilní data</label>
-  <p class="small">Aplikace kontroluje GitHub každých 6 hodin. O nové verzi dá vědět vždy. Když je zapnuté automatické sestavení, spustí ho, počká na hotové APK a upozorní tě, až bude stažené. Stačí ťuknout a nainstalovat.</p>
-</section>
 
-<section id="runs" hidden>
-  <h2>Poslední sestavení</h2>
-  <div id="runList" class="small">Načítám…</div>
-  <a class="btn alt" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
-  <p class="small">Hotové AAPS je na Disku ve složce <b>AAPS / verze</b>. Na dětském telefonu instaluj z aplikace Disk.</p>
-  <details>
-    <summary>Nastavení a aktualizace</summary>
-    <label for="drive">Odkaz na složku AAPS na Disku (nepovinné)</label>
-    <input id="drive" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
-    <p class="small">Když ho vložíš, tlačítko výš otevře rovnou tuhle složku.</p>
-    <p class="small"><b>Aktualizace téhle aplikace:</b> nová verze je vždy na stejném místě, na Disku v <b>AAPS / AAPS Builder / aaps-builder.apk</b>. Stačí ji otevřít a nainstalovat přes starou, přihlášení zůstane.</p>
-  </details>
+  <h2 class="gap">Google Disk</h2>
+  <label for="drive">Odkaz na složku AAPS (nepovinné)</label>
+  <input id="drive" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
+  <p class="small">Tlačítko „Otevřít Google Disk“ pak otevře rovnou tuhle složku.</p>
+
+  <h2 class="gap">Účet a aplikace</h2>
+  <div class="who"><span>Přihlášen jako <b id="whoName"></b></span><button class="alt" id="logout">Odhlásit</button></div>
+  <p class="small">Verze aplikace <b id="fApp">–</b>. Nová verze aplikace je vždy na Disku v <b>AAPS / AAPS Builder / aaps-builder.apk</b>. Nainstaluj ji přes starou, přihlášení zůstane.</p>
 </section>
 
 </main>
+
+<nav id="nav" hidden>
+  <button data-tab="prehled"><span class="ico">◉</span>Přehled</button>
+  <button data-tab="sestavit"><span class="ico">▶</span>Sestavit</button>
+  <button data-tab="nastaveni"><span class="ico">⚙</span>Nastavení</button>
+</nav>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -161,7 +186,7 @@ async function login(){
     fill("ver",v,store.get("ver"));fillVariants(b);
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
-    $("login").hidden=true;$("build").hidden=false;$("runs").hidden=false;$("auto").hidden=false;
+    $("login").hidden=true;$("nav").hidden=false;showTab(store.get("tab")||"prehled");
     pushNative();say("loginMsg","");
     gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>showFacts(r.tag_name)).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
@@ -189,7 +214,7 @@ async function run(){
   try{
     // One run per type. GitHub runs them side by side.
     for(const v of vs)await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{tagName:$("ver").value,buildVariant:v}})});
-    say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut, stav uvidíš níž.`);
+    say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut, stav uvidíš v Přehledu.`);
     setTimeout(loadRuns,4000);
   }catch(e){
     say("runMsg",e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write.":"Nepodařilo se spustit: "+e.message,1);
@@ -205,7 +230,7 @@ async function loadRuns(){
     $("runList").innerHTML=j.workflow_runs.length?j.workflow_runs.map(r=>{
       const c=r.status!=="completed"?"wait":r.conclusion==="success"?"ok":"bad";
       const s=r.status!=="completed"?"běží":r.conclusion==="success"?"hotovo":"selhalo";
-      return `<a class="run" href="${esc(r.html_url)}" target="_blank"><span class="dot ${c}"></span><span><b>${esc(r.name)}</b> · ${s}<br>${esc(fmt(r.created_at))} · #${esc(r.run_number)}</span></a>`;
+      return `<a class="run r-${c}" href="${esc(r.html_url)}" target="_blank"><span class="dot ${c}"></span><span><b>${esc(r.name)}</b> · ${s}<br>${esc(fmt(r.created_at))} · #${esc(r.run_number)}</span></a>`;
     }).join(""):"Zatím žádné sestavení.";
   }catch(e){$("runList").textContent="Stav se nepodařilo načíst: "+e.message}
 }
@@ -232,8 +257,14 @@ function showFacts(latest){
   $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
 }
 showFacts("");
+function showTab(name){
+  document.querySelectorAll(".tab").forEach(t=>t.hidden=t.id!=="tab-"+name);
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
+  store.set("tab",name);window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 $("loginBtn").onclick=login;$("runBtn").onclick=run;
-$("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("auto").hidden=true;clearInterval(timer);$("token").value="";$("login").hidden=false;$("build").hidden=true;$("runs").hidden=true};
+$("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("nav").hidden=true;document.querySelectorAll(".tab").forEach(t=>t.hidden=true);clearInterval(timer);$("token").value="";$("login").hidden=false};
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
 $("drive").value=store.get("drive")||"";$("drive").oninput=driveSet;driveSet();
 $("user").value=user;$("token").value=token;
