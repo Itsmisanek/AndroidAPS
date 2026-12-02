@@ -1,0 +1,132 @@
+name: AAPS Builder Classic
+
+# Builds the original "AAPS Builder" app from aaps-builder-classic/ (a separate app
+# from Auto AAPS, it can be installed next to it), signs it with
+# the same key as AAPS (KEYSTORE_SET) and puts it on Google Drive, always at
+# AAPS/AAPS Builder/aaps-builder.apk, replacing the previous version.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'aaps-builder-classic/**'
+      - '.github/workflows/aaps-builder-classic.yml'
+
+concurrency:
+  group: aaps-builder-classic
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build AAPS Builder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Decode secrets
+        env:
+          S_KEYSTORE_SET: ${{ secrets.KEYSTORE_SET }}
+          S_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          S_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          S_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          S_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          S_GDRIVE_OAUTH2: ${{ secrets.GDRIVE_OAUTH2 }}
+        run: |
+          DELIM="AAPS_EOF_$(openssl rand -hex 16)"
+          emit() { echo "::add-mask::$2"; printf '%s<<%s\n%s\n%s\n' "$1" "$DELIM" "$2" "$DELIM" >> "$GITHUB_ENV"; }
+          if [ -n "$S_KEYSTORE_SET" ]; then
+            DECODED=$(printf '%s' "$S_KEYSTORE_SET" | base64 -d)
+            KS_B64=$(printf '%s' "$DECODED" | cut -d'|' -f1)
+            emit KEYSTORE_PASSWORD "$(printf '%s' "$DECODED" | cut -d'|' -f2)"
+            emit KEY_ALIAS         "$(printf '%s' "$DECODED" | cut -d'|' -f3)"
+            emit KEY_PASSWORD      "$(printf '%s' "$DECODED" | cut -d'|' -f4)"
+          else
+            KS_B64="$S_KEYSTORE_BASE64"
+            emit KEYSTORE_PASSWORD "$S_KEYSTORE_PASSWORD"
+            emit KEY_ALIAS         "$S_KEY_ALIAS"
+            emit KEY_PASSWORD      "$S_KEY_PASSWORD"
+          fi
+          if [ -z "$KS_B64" ]; then echo "❌ Missing keystore secret (KEYSTORE_SET)."; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/keystore"
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/keystore/keystore.jks"
+
+          if [ -z "$S_GDRIVE_OAUTH2" ]; then echo "❌ Missing GDRIVE_OAUTH2."; exit 1; fi
+          GD=$(printf '%s' "$S_GDRIVE_OAUTH2" | base64 -d)
+          CLIENT_ID=$(printf '%s' "$GD" | cut -d'|' -f1)
+          REFRESH_TOKEN=$(printf '%s' "$GD" | cut -d'|' -f2)
+          echo "::add-mask::$CLIENT_ID"; echo "::add-mask::$REFRESH_TOKEN"
+          ACCESS_TOKEN=$(curl -s -X POST https://oauth2.googleapis.com/token \
+            -d client_id="$CLIENT_ID" -d refresh_token="$REFRESH_TOKEN" \
+            -d grant_type=refresh_token | jq -r .access_token)
+          if [ -z "$ACCESS_TOKEN" ] || [ "$ACCESS_TOKEN" = "null" ]; then
+            echo "❌ Google Drive access failed (GDRIVE_OAUTH2 expired?)."; exit 1
+          fi
+          emit ACCESS_TOKEN "$ACCESS_TOKEN"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Build signed APK
+        run: |
+          gradle -p aaps-builder-classic :app:assembleRelease \
+            -PversionCode=${{ github.run_number }} \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/keystore/keystore.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          cp aaps-builder-classic/app/build/outputs/apk/release/*.apk aaps-builder.apk
+          ls -la aaps-builder.apk
+
+      - name: Keep a copy on the run page
+        uses: actions/upload-artifact@v4
+        with:
+          name: aaps-builder
+          path: aaps-builder.apk
+
+      - name: Upload to Google Drive (AAPS/AAPS Builder/aaps-builder.apk)
+        run: |
+          set -e
+          API=https://www.googleapis.com/drive/v3/files
+          AUTH="Authorization: Bearer $ACCESS_TOKEN"
+          q() { python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1"; }
+          folder() { # name, parent ("" for top level)
+            local Q="name='$1' and mimeType='application/vnd.google-apps.folder' and trashed=false"
+            [ -n "$2" ] && Q="$Q and '$2' in parents"
+            local ID
+            ID=$(curl -s -H "$AUTH" "$API?q=$(q "$Q")&fields=files(id)" | jq -r '.files[0].id')
+            if [ -z "$ID" ] || [ "$ID" = "null" ]; then
+              local BODY
+              BODY=$(jq -cn --arg n "$1" --arg p "$2" '{name:$n,mimeType:"application/vnd.google-apps.folder"} + (if $p=="" then {} else {parents:[$p]} end)')
+              ID=$(curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" -d "$BODY" "$API" | jq -r .id)
+            fi
+            echo "$ID"
+          }
+          AAPS=$(folder "AAPS" "")
+          APP=$(folder "AAPS Builder" "$AAPS")
+          OLD=$(curl -s -H "$AUTH" "$API?q=$(q "name='aaps-builder.apk' and '$APP' in parents and trashed=false")&fields=files(id)" | jq -r '.files[0].id')
+          if [ -n "$OLD" ] && [ "$OLD" != "null" ]; then
+            # Update the same file in place, so its Drive link never changes.
+            CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X PATCH -H "$AUTH" \
+              -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary @aaps-builder.apk \
+              "https://www.googleapis.com/upload/drive/v3/files/$OLD?uploadType=media")
+          else
+            CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST -H "$AUTH" \
+              -F "metadata={\"name\":\"aaps-builder.apk\",\"parents\":[\"$APP\"]};type=application/json;charset=UTF-8" \
+              -F "file=@aaps-builder.apk;type=application/vnd.android.package-archive" \
+              "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart")
+          fi
+          if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
+            echo "❌ Upload failed ($CODE)"; cat /tmp/r.json; exit 1
+          fi
+          echo "✅ AAPS/AAPS Builder/aaps-builder.apk updated (version 1.0.${{ github.run_number }})."
