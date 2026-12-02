@@ -34,6 +34,8 @@ button:disabled{opacity:.6}
 ol{padding-left:20px;margin:6px 0}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--go);font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:10px 0}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
 </style>
 </head>
 <body>
@@ -70,6 +72,20 @@ summary{cursor:pointer;color:var(--go);font-weight:600}
   <p class="small" id="latest"></p>
   <button id="runBtn">Spustit sestavení</button>
   <div id="runMsg"></div>
+</section>
+
+<section id="auto" hidden>
+  <h2>Nová verze AAPS</h2>
+  <label class="chk"><input type="checkbox" id="autoBuild"> Až vyjde nová verze, sama ji sestav a stáhni do telefonu</label>
+  <label for="dlVariant">Co stáhnout do tohoto telefonu</label>
+  <select id="dlVariant">
+    <option value="aapsclientRelease">AAPSClient (telefon rodiče)</option>
+    <option value="fullRelease">AAPS plná verze (telefon dítěte)</option>
+  </select>
+  <label>Stahovat přes</label>
+  <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
+  <label class="chk"><input type="radio" name="net" id="netAny" value="any"> Wi-Fi i mobilní data</label>
+  <p class="small">Aplikace kontroluje GitHub každých 6 hodin. O nové verzi dá vědět vždy. Když je zapnuté automatické sestavení, spustí ho, počká na hotové APK a upozorní tě, až bude stažené. Stačí ťuknout a nainstalovat.</p>
 </section>
 
 <section id="runs" hidden>
@@ -133,7 +149,8 @@ async function login(){
     fill("ver",v,store.get("ver"));fill("variant",b,store.get("variant"));
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
-    $("login").hidden=true;$("build").hidden=false;$("runs").hidden=false;say("loginMsg","");
+    $("login").hidden=true;$("build").hidden=false;$("runs").hidden=false;$("auto").hidden=false;
+    pushNative();say("loginMsg","");
     gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>{$("latest").textContent="Nejnovější vydaná verze AAPS: "+r.tag_name+". O nové verzi tě aplikace upozorní."}).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
   }catch(e){
@@ -165,8 +182,13 @@ async function loadRuns(){
   }catch(e){$("runList").textContent="Stav se nepodařilo načíst: "+e.message}
 }
 
+const autoGet=()=>({autoBuild:$("autoBuild").checked,variant:$("dlVariant").value,wifiOnly:!$("netAny").checked});
+function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.variant,a.wifiOnly)}catch(e){}}
+{let a={autoBuild:false,variant:"aapsclientRelease",wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
+$("autoBuild").checked=a.autoBuild;$("dlVariant").value=a.variant;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
+["autoBuild","dlVariant","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
 $("loginBtn").onclick=login;$("runBtn").onclick=run;
-$("logout").onclick=()=>{store.set("token",null);token="";clearInterval(timer);$("token").value="";$("login").hidden=false;$("build").hidden=true;$("runs").hidden=true};
+$("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&&AapsNative.clear()}catch(e){}$("auto").hidden=true;clearInterval(timer);$("token").value="";$("login").hidden=false;$("build").hidden=true;$("runs").hidden=true};
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
 $("drive").value=store.get("drive")||"";$("drive").oninput=driveSet;driveSet();
 $("user").value=user;$("token").value=token;

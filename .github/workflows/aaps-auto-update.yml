@@ -322,6 +322,16 @@ jobs:
           mv app/build/outputs/apk/${{ env.VARIANT_FLAVOR }}/${{ env.VARIANT_TYPE }}/*.apk aaps-${{ env.VERSION }}${{ env.VERSION_SUFFIX }}.apk
           mv wear/build/outputs/apk/${{ env.VARIANT_FLAVOR }}/${{ env.VARIANT_TYPE }}/*.apk aaps-wear-${{ env.VERSION }}${{ env.VERSION_SUFFIX }}.apk
 
+      # The AAPS Builder app on the phone downloads this copy by name
+      # (aaps-<tag>-<variant>), so it can install the new version itself.
+      - name: Keep the phone APK for the AAPS Builder app
+        uses: actions/upload-artifact@v4
+        with:
+          name: aaps-${{ needs.check.outputs.tag }}-${{ matrix.variant }}
+          path: aaps-${{ env.VERSION }}${{ env.VERSION_SUFFIX }}.apk
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Upload APKs to Google Drive
         run: |
           set -e

@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -40,6 +41,9 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
 
+        // Lets the page hand its settings to the background jobs (AapsNative.save / clear).
+        web.addJavascriptInterface(new Bridge(), "AapsNative");
+
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -62,6 +66,18 @@ public class MainActivity extends Activity {
             web.restoreState(savedInstanceState);
         } else {
             web.loadDataWithBaseURL(BASE, readAsset("index.html"), "text/html", "utf-8", null);
+        }
+    }
+
+    private class Bridge {
+        @JavascriptInterface
+        public void save(String user, String token, boolean autoBuild, String variant, boolean wifiOnly) {
+            Settings.save(MainActivity.this, user, token, autoBuild, variant, wifiOnly);
+        }
+
+        @JavascriptInterface
+        public void clear() {
+            Settings.clearToken(MainActivity.this);
         }
     }
 

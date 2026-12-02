@@ -1,0 +1,132 @@
+package cz.itsmisanek.aapsbuilder;
+
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Waits for the APK of a new AAPS version on GitHub (artifact "aaps-TAG-VARIANT"),
+ * downloads it over the allowed network and shows a notification to install it.
+ */
+public class DownloadJob extends JobService {
+    private static final int JOB_ID = 2;
+    private static final long RETRY_MS = 10L * 60 * 1000;
+    private static final long GIVE_UP_MS = 4L * 60 * 60 * 1000;
+    private static final String PREFS = "download";
+
+    /** Starts waiting for the given version. */
+    static void start(Context context, String tag) {
+        context.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("tag", tag).putLong("since", System.currentTimeMillis()).apply();
+        schedule(context, RETRY_MS);
+    }
+
+    private static void schedule(Context context, long delayMs) {
+        Settings s = Settings.load(context);
+        JobScheduler js = context.getSystemService(JobScheduler.class);
+        if (js == null) return;
+        js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(context, DownloadJob.class))
+                .setMinimumLatency(delayMs)
+                .setRequiredNetworkType(s.wifiOnly ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .build());
+    }
+
+    @Override
+    public boolean onStartJob(JobParameters params) {
+        new Thread(() -> {
+            run(getApplicationContext());
+            jobFinished(params, false);
+        }).start();
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters params) {
+        return true;
+    }
+
+    private static void run(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+        String tag = prefs.getString("tag", null);
+        if (tag == null) return;
+        Settings s = Settings.load(context);
+        if (s.user.isEmpty() || s.token.isEmpty()) {
+            prefs.edit().clear().apply();
+            return;
+        }
+        String name = "aaps-" + tag + "-" + s.variant;
+        String label = Settings.VARIANT_FULL.equals(s.variant) ? "AAPS" : "AAPSClient";
+        try {
+            String json = GitHub.get("/repos/" + s.user + "/AndroidAPS/actions/artifacts?per_page=5&name=" + name, s.token);
+            String url = null;
+            if (json != null) {
+                JSONArray list = new JSONObject(json).optJSONArray("artifacts");
+                for (int i = 0; list != null && i < list.length(); i++) {
+                    JSONObject a = list.getJSONObject(i);
+                    if (!a.optBoolean("expired")) {
+                        url = a.getString("archive_download_url");
+                        break;
+                    }
+                }
+            }
+            if (url != null && download(context, url, s.token)) {
+                prefs.edit().clear().apply();
+                Intent install = new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(ApkProvider.apkUri(), ApkProvider.MIME)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                Notify.show(context, Notify.ID_READY, label + " " + tag + " je stažená",
+                        "Ťukni pro instalaci. Na Google Disku je taky, ve složce AAPS / " + tag + ".", install);
+                return;
+            }
+        } catch (Exception ignored) {
+            // try again later
+        }
+        if (System.currentTimeMillis() - prefs.getLong("since", 0) > GIVE_UP_MS) {
+            prefs.edit().clear().apply();
+            Notify.show(context, Notify.ID_READY, label + " " + tag + " se nepodařilo stáhnout",
+                    "Podívej se do aplikace, jestli sestavení proběhlo. Hotové APK najdeš i na Google Disku.", null);
+        } else {
+            schedule(context, RETRY_MS);
+        }
+    }
+
+    /** Downloads the artifact zip and keeps the first .apk inside it. */
+    private static boolean download(Context context, String url, String token) throws Exception {
+        File tmp = new File(context.getFilesDir(), "download.tmp");
+        HttpURLConnection c = GitHub.openDownload(url, token);
+        boolean found = false;
+        try (InputStream in = c.getInputStream(); ZipInputStream zip = new ZipInputStream(in)) {
+            ZipEntry e;
+            while ((e = zip.getNextEntry()) != null) {
+                if (e.isDirectory() || !e.getName().endsWith(".apk")) continue;
+                try (OutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = zip.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                found = true;
+                break;
+            }
+        } finally {
+            c.disconnect();
+        }
+        return found && tmp.renameTo(ApkProvider.apkFile(context));
+    }
+}
