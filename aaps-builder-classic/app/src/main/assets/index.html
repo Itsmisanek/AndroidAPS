@@ -115,7 +115,9 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
 #selfPop h2,#readyPop h2{margin:0 0 4px}
 #driveFoundLink,#drive{overflow-wrap:anywhere}
 /* Long names (folders, links) must never make the page wider than the screen. */
-html,body{overflow-x:hidden;max-width:100%}
+body{overflow-x:clip}
+/* Room under the last item, so the fixed tab bar never covers it. */
+.tab::after{content:"";display:block;height:110px}
 p,b,span,.msg,button{overflow-wrap:anywhere}
 </style>
 </head>
