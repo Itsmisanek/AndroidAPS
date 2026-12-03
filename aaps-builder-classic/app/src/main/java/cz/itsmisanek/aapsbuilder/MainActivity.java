@@ -163,6 +163,19 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Opens the share menu for a downloaded watch APK (to send it to the watch). */
+        @JavascriptInterface
+        public void shareApk(String variant) {
+            runOnUiThread(() -> {
+                Intent share = DownloadJob.shareIntent(MainActivity.this, variant);
+                if (share == null) return;
+                try {
+                    startActivity(share);
+                } catch (ActivityNotFoundException ignored) {
+                }
+            });
+        }
+
         /** Hides the ready list and deletes the downloaded files. */
         @JavascriptInterface
         public void clearReady() {

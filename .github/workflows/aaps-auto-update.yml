@@ -366,6 +366,15 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # The watch (Wear) APK, for the "Hodinky" download in AAPS Builder.
+      - name: Keep the watch APK for the AAPS Builder app
+        uses: actions/upload-artifact@v4
+        with:
+          name: aaps-${{ needs.check.outputs.tag }}-${{ matrix.variant }}-wear
+          path: aaps-wear-${{ env.VERSION }}${{ env.VERSION_SUFFIX }}.apk
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Upload APKs to Google Drive
         if: env.GDRIVE_OAUTH2 != ''
         run: |

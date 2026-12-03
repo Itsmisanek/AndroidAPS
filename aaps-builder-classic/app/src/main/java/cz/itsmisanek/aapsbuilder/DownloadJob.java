@@ -5,9 +5,11 @@ import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,7 +19,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.zip.ZipEntry;
@@ -82,13 +86,23 @@ public class DownloadJob extends JobService {
         }
         // Variants already downloaded for this tag, so a retry only fetches the rest.
         Set<String> done = new HashSet<>(prefs.getStringSet("done", new HashSet<>()));
+        // Phone APKs, and with "Hodinky" also the watch APK of each (e.g. "fullReleaseWear").
+        List<String> wanted = new ArrayList<>();
         for (String variant : s.variants) {
+            wanted.add(variant);
+            if (s.wear) wanted.add(variant + Settings.WEAR_SUFFIX);
+        }
+        for (String variant : wanted) {
             if (done.contains(variant)) continue;
+            boolean watch = variant.endsWith(Settings.WEAR_SUFFIX);
+            String artifact = watch
+                    ? "aaps-" + tag + "-" + variant.substring(0, variant.length() - Settings.WEAR_SUFFIX.length()) + "-wear"
+                    : "aaps-" + tag + "-" + variant;
             try {
-                String url = findArtifact(s, "aaps-" + tag + "-" + variant);
+                String url = findArtifact(s, artifact);
                 if (url != null && download(context, url, s.token, variant)) {
                     done.add(variant);
-                    context.getSharedPreferences("info", MODE_PRIVATE).edit()
+                    if (!watch) context.getSharedPreferences("info", MODE_PRIVATE).edit()
                             .putString("last_dl", tag + " (" + Settings.label(variant) + ")")
                             .putLong("last_dl_time", System.currentTimeMillis())
                             .apply();
@@ -100,7 +114,7 @@ public class DownloadJob extends JobService {
                 // try again later
             }
         }
-        if (done.containsAll(s.variants)) {
+        if (done.containsAll(wanted)) {
             prefs.edit().clear().apply();
         } else if (System.currentTimeMillis() - prefs.getLong("since", 0) > GIVE_UP_MS) {
             prefs.edit().clear().apply();
@@ -122,7 +136,8 @@ public class DownloadJob extends JobService {
             String tag = p.getString(variant, "");
             if (!ApkProvider.apkFile(context, variant).isFile()) continue;
             try {
-                out.put(new JSONObject().put("variant", variant).put("tag", tag));
+                out.put(new JSONObject().put("variant", variant).put("tag", tag)
+                        .put("wear", variant.endsWith(Settings.WEAR_SUFFIX)));
             } catch (Exception ignored) {
             }
         }
@@ -138,6 +153,19 @@ public class DownloadJob extends JobService {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
+    /** Share intent for a ready watch APK: the user sends it to the watch (e.g. with Wear Installer). */
+    static Intent shareIntent(Context context, String variant) {
+        if (!context.getSharedPreferences(READY, MODE_PRIVATE).contains(variant)) return null;
+        if (!ApkProvider.apkFile(context, variant).isFile()) return null;
+        Uri uri = ApkProvider.apkUri(variant);
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType(ApkProvider.MIME)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri("", uri));
+        return Intent.createChooser(send, "Poslat APK pro hodinky");
+    }
+
     /** Forgets the ready APKs and deletes their files. */
     static void clearReady(Context context) {
         SharedPreferences p = context.getSharedPreferences(READY, MODE_PRIVATE);
@@ -149,7 +177,7 @@ public class DownloadJob extends JobService {
     private static void notifyReady(Context context, String tag) {
         JSONArray list = readyList(context);
         if (list.length() == 0) return;
-        if (list.length() == 1) {
+        if (list.length() == 1 && !list.optJSONObject(0).optBoolean("wear")) {
             String variant = list.optJSONObject(0).optString("variant");
             Notify.show(context, Notify.ID_READY, "AAPS " + tag + " je stažené (" + variant + ")",
                     "Ťukni a nainstaluj.", installIntent(context, variant));

@@ -146,7 +146,7 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <label>Co sestavit (můžeš zaškrtnout víc)</label>
   <div id="variants"></div>
   <details><summary>Další typy (testovací verze)</summary><div id="variantsMore"></div></details>
-  <p class="small">⌚ Ke každému typu se vždy sestaví i verze <b>pro hodinky (Wear)</b>. Na Disku je vedle telefonní, jako <b>aaps-wear-verze….apk</b>.</p>
+  <label class="chk"><input type="checkbox" id="buildWear" checked> <span>⌚ I pro hodinky (Wear)<br><span class="small">ke každému typu i verze pro hodinky, na Disku jako aaps-wear-verze….apk</span></span></label>
   <button id="runBtn">Spustit sestavení</button>
   <div id="runMsg"></div>
 </section>
@@ -159,6 +159,7 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <label>Stáhnout</label>
   <label class="chk"><input type="checkbox" id="dlClient"> <span>AAPSClient<br><span class="small">sledování dítěte, pro telefon rodiče</span></span></label>
   <label class="chk"><input type="checkbox" id="dlFull"> <span>AAPS plná verze<br><span class="small">řídí pumpu, pro telefon dítěte</span></span></label>
+  <label class="chk"><input type="checkbox" id="dlWear"> <span>⌚ Hodinky (Wear)<br><span class="small">ke každé zaškrtnuté verzi i APK pro hodinky; z telefonu ho pošleš do hodinek</span></span></label>
   <label>Stahovat přes</label>
   <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
   <label class="chk"><input type="radio" name="net" id="netAny" value="any"> Wi-Fi i mobilní data</label>
@@ -309,6 +310,8 @@ async function login(){
     const f=await gh(`/repos/${user}/${REPO}/contents/.github/workflows/${WF}?ref=${branch}`);
     const yml=new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g,"")),c=>c.charCodeAt(0)));
     const v=parseOptions(yml,"tagName"),b=parseOptions(yml,"buildVariant");
+    // Older AAPS CI has no "wear" input (it always builds the watch APK); GitHub refuses unknown inputs.
+    hasWearInput=/^\s+wear:\s*$/m.test(yml);
     if(!v||!b||!v.opts.length)throw new Error("V AAPS CI jsem nenašel seznam verzí.");
     fill("ver",v,store.get("ver"));fillVariants(b);
     store.set("user",user);store.set("token",token);
@@ -333,14 +336,15 @@ function fillVariants(b){
   document.querySelectorAll("#variants input,#variantsMore input").forEach(i=>i.onchange=()=>say("runMsg",""));
 }
 const pickedVariants=()=>[...document.querySelectorAll("#variants input:checked,#variantsMore input:checked")].map(i=>i.value);
+let hasWearInput=false;
 async function run(){
   $("runBtn").disabled=true;say("runMsg","Spouštím…");
   const vs=pickedVariants();
   if(!vs.length){say("runMsg","Zaškrtni aspoň jeden typ.",1);$("runBtn").disabled=false;return}
-  store.set("ver",$("ver").value);store.set("variants",JSON.stringify(vs));
+  store.set("ver",$("ver").value);store.set("variants",JSON.stringify(vs));store.set("buildWear",$("buildWear").checked?"1":"0");
   try{
     // One run per type. GitHub runs them side by side.
-    for(const v of vs)await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{tagName:$("ver").value,buildVariant:v}})});
+    for(const v of vs)await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:Object.assign({tagName:$("ver").value,buildVariant:v},hasWearInput?{wear:String($("buildWear").checked)}:{})})});
     say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut, stav uvidíš v Přehledu.`);
     setTimeout(loadRuns,4000);
   }catch(e){
@@ -362,12 +366,12 @@ async function loadRuns(){
   }catch(e){$("runList").textContent="Stav se nepodařilo načíst: "+e.message}
 }
 
-const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wifiOnly:!$("netAny").checked});
-function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.join(","),a.wifiOnly)}catch(e){}}
+const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wear:$("dlWear").checked,wifiOnly:!$("netAny").checked});
+function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.concat(a.wear?["wear"]:[]).join(","),a.wifiOnly)}catch(e){}}
 {let a={autoBuild:false,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
 if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
-$("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$(a.wifiOnly?"netWifi":"netAny").checked=true;}
-["autoBuild","dlFull","dlClient","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
+$("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$("dlWear").checked=!!a.wear;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
+["autoBuild","dlFull","dlClient","dlWear","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
 // A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
 $("ver").addEventListener("change",()=>say("runMsg",""));
 // Header facts come from the app (AapsNative.info); in a plain browser they stay hidden.
@@ -387,7 +391,9 @@ showFacts("");
 // Downloaded APKs ready to install (DownloadJob). New ones pop up once, all stay listed in Přehled.
 function showReady(pop){
   let list=[];try{list=window.AapsNative&&AapsNative.readyList?JSON.parse(AapsNative.readyList()):[]}catch(e){}
-  const btns=list.map(r=>`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(r.variant)} ${esc(r.tag)}</button>`).join("");
+  const btns=list.map(r=>r.wear
+    ?`<button class="alt" data-share="${esc(r.variant)}">⌚ Poslat do hodinek: ${esc(r.variant.replace(/Wear$/,""))} ${esc(r.tag)}</button>`
+    :`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(r.variant)} ${esc(r.tag)}</button>`).join("");
   $("readyCard").hidden=!list.length;$("readyList").innerHTML=btns;
   const key=list.map(r=>r.variant+":"+r.tag).join(",");
   if(pop&&list.length&&store.get("readyOffered")!==key&&user&&token){
@@ -395,6 +401,7 @@ function showReady(pop){
     $("readyPopList").innerHTML=btns;$("readyPop").hidden=false;
   }
   if(!list.length)$("readyPop").hidden=true;
+  document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.shareApk(b.dataset.share)}catch(e){}});
   document.querySelectorAll("[data-install]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.installApk(b.dataset.install)}catch(e){}});
 }
 $("readyLater").onclick=()=>{let list=[];try{list=JSON.parse(AapsNative.readyList())}catch(e){}store.set("readyOffered",list.map(r=>r.variant+":"+r.tag).join(","));$("readyPop").hidden=true};
@@ -450,6 +457,7 @@ $("guideClose").onclick=closeGuide;$("guideDone").onclick=closeGuide;
 if(!(user&&token)&&!store.get("guideSeen"))openGuide();
 if(user&&token)login();
 showReady(true);
+$("buildWear").checked=store.get("buildWear")!=="0";
 }
 </script>
 </body>
