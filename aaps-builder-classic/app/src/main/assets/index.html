@@ -3,27 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2a1640">
+<meta name="theme-color" content="#1b1e23">
 <title>AAPS Builder</title>
 <style>
-:root{color-scheme:dark;accent-color:#ff9a1f;--top:#2a1640;--lime:#ffb547;--coral:#ff5d6c;--bg:#170d22;--ink:#f3ecf8;--mute:#b4a3c4;--line:#3f2a56;--card:#231433;--go:#ff8a00;--goInk:#1c0f26;--purple:#8a3ffc}
+:root{color-scheme:dark;accent-color:#ff9a1f;--top:#1b1e23;--lime:#ffb547;--coral:#ff5d6c;--bg:#121417;--ink:#eef0f3;--mute:#a3a9b3;--line:#30353d;--card:#1c1f24;--go:#ff8a00;--goInk:#1a1206;--purple:#ff8a00}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 .wrap{max-width:560px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
-header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 0 12px;border-bottom:3px solid var(--go);background:linear-gradient(90deg,#3b1259,#2a1640)}
+header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 0 12px;border-bottom:3px solid var(--go);background:#1b1e23}
 h1{font-size:22px;line-height:1.1;margin:0;letter-spacing:-.01em}
 header p{margin:0;color:var(--lime)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 18px}
 .facts>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .facts .wide{grid-column:1/-1;background:#16331f;border-color:#3fb950}
-.facts>div:first-child{border-color:var(--purple);background:#2c1645}
-.facts>div:first-child b{color:#c9a8ff}
+.facts>div:first-child{border-color:#5a4220;background:#241d14}
+.facts>div:first-child b{color:#ffb547}
 .facts div{display:flex;flex-direction:column;min-width:0}
 .facts span{color:var(--mute)}
 .facts span{font-size:13px}
 .facts b{color:var(--ink);font-weight:700;font-size:20px}
 .facts .new{color:#3fb950}
+.facts .okv{color:#3fb950}
+/* Přehled: list of apps; a tap opens the app's part right under it. */
+#alerts .alert{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;background:#2e2414;border:1.5px solid var(--go);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+#alerts .alert .i{font-size:24px}#alerts .alert b{display:block}#alerts .alert span{color:var(--mute);font-size:14px}
+#alerts .alert button{grid-column:1/-1;margin-top:6px;min-height:46px}
+.apps{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+button.app{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;justify-items:start;text-align:left;width:100%;min-height:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font:inherit}
+button.app.on{border-color:var(--go);border-radius:14px 14px 0 0}
+.app .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.app .nm{display:block;font-weight:700;font-size:17px}.app .st{display:block;font-size:14px;color:var(--mute)}
+.app .v{font-weight:700;font-size:15px;justify-self:end;white-space:nowrap}
+.app .v::after{content:" ›";color:var(--mute)}.app.on .v::after{content:" ⌄"}
+.v.okc{color:#3fb950}.v.up{color:var(--go)}
+.detail{background:var(--card);border:1.5px solid var(--go);border-top:0;border-radius:0 0 14px 14px;padding:14px}
+.detail .facts{margin:0 0 4px}
+.detail h3{font-size:17px;margin:18px 0 8px}
+#gdhFacts>div:first-child,#gdh2Facts>div:first-child{border-color:var(--line);background:var(--bg)}
+#gdhFacts>div:first-child b,#gdh2Facts>div:first-child b{color:var(--ink)}
 section{border-bottom:1px solid var(--line);padding:18px 0}
 h2{font-size:20px;margin:0 0 10px}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
@@ -92,7 +110,7 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
 .bad2{color:#ff9aa5;font-weight:600}
 .ready{background:var(--card);border:2px solid var(--go);border-radius:14px;padding:14px;margin:14px 0}
 .ready h2{margin:0 0 4px}
-#selfPop,#readyPop{position:fixed;inset:0;z-index:20;background:rgba(10,4,16,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#selfPop,#readyPop{position:fixed;inset:0;z-index:20;background:rgba(5,6,8,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 #selfPop>div,#readyPop>div{width:100%;max-width:560px;background:var(--card);border:2px solid var(--go);border-radius:16px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 #selfPop h2,#readyPop h2{margin:0 0 4px}
 #driveFoundLink,#drive{overflow-wrap:anywhere}
@@ -134,28 +152,63 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
 
 <!-- Tab 1: overview -->
 <section class="tab" id="tab-prehled" hidden>
-  <div class="facts" id="facts">
-    <div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div>
-    <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
-    <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
+  <!-- Only when something is new: a new version, or a download ready to install. -->
+  <div id="alerts" hidden>
+    <h2>Upozornění</h2>
+    <div id="alertList"></div>
   </div>
-  <div id="gdhCard" class="ready" hidden>
-    <h2>GlucoDataHandler</h2>
-    <p class="small" id="gdhInfo">Načítám…</p>
-    <button class="alt" id="gdhDl">Stáhnout vybrané</button>
-    <p class="small" id="gdhMsg"></p>
+
+  <h2>Aplikace</h2>
+  <div class="apps">
+    <div class="appbox">
+      <button class="app" data-app="aaps"><span class="ic" style="background:#2f6fd6">AAPS</span><span><span class="nm">AAPS</span><span class="st">AAPS a AAPSClient · sestavení z GitHubu</span></span><span class="v" id="vAaps">–</span></button>
+      <div class="detail" id="d-aaps" hidden>
+        <div class="facts" id="facts">
+          <div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div>
+          <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
+          <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
+        </div>
+        <div id="readyAaps"></div>
+        <button id="goBuild">▶ Sestavit</button>
+        <h3>Poslední sestavení</h3>
+        <div id="runList" class="small">Načítám…</div>
+        <a class="btn alt" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
+        <p class="small">Hotové AAPS je na Disku ve složce <b>AAPS / verze</b>. Na dětském telefonu instaluj z aplikace Disk.</p>
+      </div>
+    </div>
+    <div class="appbox" id="gdhCard" hidden>
+      <button class="app" data-app="gdh"><span class="ic" style="background:#1f7a6a">GDH</span><span><span class="nm">GlucoDataHandler</span><span class="st">telefon + ⌚ hodinky</span></span><span class="v" id="vGdh">–</span></button>
+      <div class="detail" id="d-gdh" hidden>
+        <div class="facts" id="gdhFacts"></div>
+        <button id="gdhDl" data-gdhdl hidden>Stáhnout novou verzi</button>
+        <div id="readyGdh"></div>
+        <p class="small gdhMsg"></p>
+      </div>
+    </div>
+    <div class="appbox" id="gdh2Card" hidden>
+      <button class="app" data-app="gdh2"><span class="ic" style="background:#2a6f8f">GDH2</span><span><span class="nm">GDH Second</span><span class="st">druhá instalace + ⌚ hodinky</span></span><span class="v" id="vGdh2">–</span></button>
+      <div class="detail" id="d-gdh2" hidden>
+        <div class="facts" id="gdh2Facts"></div>
+        <button data-gdhdl hidden>Stáhnout novou verzi</button>
+        <div id="readyGdh2"></div>
+        <p class="small gdhMsg"></p>
+      </div>
+    </div>
+    <div class="appbox">
+      <button class="app" data-app="self"><span class="ic" style="background:#ff8a00;color:#1a1206">AB</span><span><span class="nm">AAPS Builder</span><span class="st">tahle aplikace</span></span><span class="v" id="vSelf">–</span></button>
+      <div class="detail" id="d-self" hidden>
+        <p class="small" id="abMsg">Aplikace sama hledá svoji novou verzi po spuštění a každých 6 hodin.</p>
+        <button class="alt" id="abCheck">Zkontrolovat aktualizaci</button>
+        <button id="abInstall" hidden>Nainstalovat</button>
+      </div>
+    </div>
   </div>
-  <div id="readyCard" class="ready" hidden>
-    <h2>Staženo, připraveno k instalaci</h2>
-    <div id="readyList"></div>
-    <button class="alt" id="readySave">📁 Uložit do složky</button>
+
+  <div id="readyCard" hidden>
+    <button class="alt" id="readySave">📁 Uložit stažené do složky</button>
     <p class="small" id="readySaveMsg"></p>
-    <button class="alt" id="readyClear">Hotovo, skrýt a smazat stažené</button>
+    <button class="alt" id="readyClear">Smazat stažené soubory</button>
   </div>
-  <h2>Poslední sestavení</h2>
-  <div id="runList" class="small">Načítám…</div>
-  <a class="btn alt" id="driveBtn" href="https://drive.google.com/drive/recent" target="_blank">Otevřít Google Disk</a>
-  <p class="small">Hotové AAPS je na Disku ve složce <b>AAPS / verze</b>. Na dětském telefonu instaluj z aplikace Disk.</p>
 </section>
 
 <!-- Tab 2: manual build -->
@@ -411,6 +464,46 @@ $("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullReleas
 // A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
 $("ver").addEventListener("change",()=>say("runMsg",""));
 // Header facts come from the app (AapsNative.info); in a plain browser they stay hidden.
+// What Přehled shows, filled by showFacts, gdhStatus, showReady and onSelfCheck.
+const st={aaps:{},gdh:null,ready:[],self:null,app:""};
+const cleanV=v=>(v||"").replace(/_SECOND$/,"");
+const vSet=(id,text,cls)=>{const e=$(id);e.textContent=text;e.className="v"+(cls?" "+cls:"")};
+function render(){
+  const a=st.aaps;vSet("vAaps",a.latest||"–",a.newer?"up":"");
+  if(st.gdh){const g=st.gdh;
+    for(const[id,v]of[["vGdh",g.installed],["vGdh2",g.installed2]]){const c=cleanV(v);
+      vSet(id,!g.tag?"–":!c?g.tag:c===g.tag?c+" ✓":c+" → "+g.tag,!c||!g.tag?"":c===g.tag?"okc":"up")}}
+  vSet("vSelf",st.self?st.app+" → "+st.self:(st.app?st.app+" ✓":"–"),st.self?"up":"okc");
+  // Notices: only new things.
+  const al=[],nm=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||v.replace(/Wear$/,"");
+  if(st.self)al.push(["🔄",`Nová verze AAPS Builder ${st.self}`,`Teď máš ${st.app}.`,"Nainstalovat",'data-selfinstall']);
+  if(a.newer)al.push(["🔔",`Vyšla AAPS ${a.latest}`,`Naposledy staženo: ${a.dlTag}.`,"Sestavit",'data-gobuild']);
+  if(st.gdh&&st.gdh.tag)for(const[k,lab,v]of[["gdh","GlucoDataHandler",st.gdh.installed],["gdh2","GDH Second",st.gdh.installed2]]){
+    const c=cleanV(v);if(!c||c===st.gdh.tag)continue;
+    if(st.ready.some(r=>r.variant===k&&r.tag===st.gdh.tag))continue; // already downloaded, shown below
+    al.push(["🔔",`Nová verze ${lab} ${st.gdh.tag}`,`V telefonu máš ${c}.`,"Stáhnout","data-gdhdl"]);}
+  for(const r of st.ready)if(!r.wear)al.push(["📦",`${nm(r.variant)} ${r.tag} je stažený`,"Připravený k instalaci.","Nainstalovat",`data-install="${esc(r.variant)}"`]);
+  $("alerts").hidden=!al.length;
+  $("alertList").innerHTML=al.map(([i,t,sub,btn,attr])=>`<div class="alert"><div class="i">${i}</div><div><b>${esc(t)}</b><span>${esc(sub)}</span></div><button ${attr}>${esc(btn)}</button></div>`).join("");
+  wire();
+}
+// One place that gives every action button its job (buttons are drawn again often).
+function wire(){
+  document.querySelectorAll("[data-gobuild]").forEach(b=>b.onclick=()=>showTab("sestavit"));
+  document.querySelectorAll("[data-selfinstall]").forEach(b=>b.onclick=()=>{try{AapsNative.selfInstall()}catch(e){}});
+  document.querySelectorAll("[data-gdhdl]").forEach(b=>b.onclick=()=>{
+    if(!gdhBoxes.some(x=>x.checked)){showTab("nastaveni");return}gdhStatus(true)});
+  const key=st.ready.map(r=>r.variant+":"+r.tag).join(",");
+  document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.shareApk(b.dataset.share)}catch(e){}});
+  document.querySelectorAll("[data-install]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.installApk(b.dataset.install)}catch(e){}});
+}
+// Tap an app: open its part, close the others.
+document.querySelectorAll("button.app").forEach(b=>b.onclick=()=>{
+  const open=!b.classList.contains("on");
+  document.querySelectorAll("button.app").forEach(x=>{x.classList.remove("on");$("d-"+x.dataset.app).hidden=true});
+  if(open){b.classList.add("on");$("d-"+b.dataset.app).hidden=false}
+});
+$("goBuild").onclick=()=>showTab("sestavit");
 function showFacts(latest){
   let i=null;try{i=window.AapsNative&&JSON.parse(AapsNative.info())}catch(e){}
   if(!i&&!latest)return;
@@ -422,24 +515,29 @@ function showFacts(latest){
   if(i.lastDl)$("fDl").textContent=i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):"");
   const newer=latest&&dlTag&&latest!==dlTag;
   $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
+  st.aaps={latest,dlTag,newer};if(i.app)st.app=i.app;render();
 }
 showFacts("");
 // Downloaded APKs ready to install (DownloadJob). New ones pop up once, all stay listed in Přehled.
 function showReady(pop){
   let list=[];try{list=window.AapsNative&&AapsNative.readyList?JSON.parse(AapsNative.readyList()):[]}catch(e){}
+  st.ready=list;
   const name=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||v.replace(/Wear$/,"");
-  const btns=list.map(r=>r.wear
+  const btn=r=>r.wear
     ?`<button class="alt" data-share="${esc(r.variant)}">⌚ Poslat do hodinek: ${esc(name(r.variant))} ${esc(r.tag)}</button>`
-    :`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(name(r.variant))} ${esc(r.tag)}</button>`).join("");
-  $("readyCard").hidden=!list.length;$("readyList").innerHTML=btns;
+    :`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(name(r.variant))} ${esc(r.tag)}</button>`;
+  const btns=list.map(btn).join("");
+  // Each app shows its own downloads in its part of the list.
+  const grp=v=>/^gdh2/.test(v)?"Gdh2":/^gdh/.test(v)?"Gdh":"Aaps";
+  for(const g of["Aaps","Gdh","Gdh2"])$("ready"+g).innerHTML=list.filter(r=>grp(r.variant)===g).map(btn).join("");
+  $("readyCard").hidden=!list.length;
   const key=list.map(r=>r.variant+":"+r.tag).join(",");
   if(pop&&list.length&&store.get("readyOffered")!==key&&user&&token){
     $("readyPopText").textContent=list.length>1?"Stáhlo se víc variant. Vyber, kterou chceš nainstalovat.":"Ťukni a nainstaluj.";
     $("readyPopList").innerHTML=btns;$("readyPop").hidden=false;
   }
   if(!list.length)$("readyPop").hidden=true;
-  document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.shareApk(b.dataset.share)}catch(e){}});
-  document.querySelectorAll("[data-install]").forEach(b=>b.onclick=()=>{store.set("readyOffered",key);$("readyPop").hidden=true;try{AapsNative.installApk(b.dataset.install)}catch(e){}});
+  render();
 }
 $("readyLater").onclick=()=>{let list=[];try{list=JSON.parse(AapsNative.readyList())}catch(e){}store.set("readyOffered",list.map(r=>r.variant+":"+r.tag).join(","));$("readyPop").hidden=true};
 window.showReady=showReady;
@@ -455,6 +553,7 @@ function selfAsk(){
   selfAsked=Date.now();try{AapsNative.selfCheckAsync()}catch(e){}
 }
 window.onSelfCheck=json=>{let r={};try{r=JSON.parse(json)}catch(e){}
+  st.self=r.state==="ready"?r.version:null;render();
   if(r.state!=="ready"||r.version===selfLater)return;
   $("selfPopText").textContent=`Je připravená verze ${r.version} (teď máš ${$("fApp").textContent}). Nainstaluje se přes starou, nastavení zůstane.`;
   $("selfPop").hidden=false;$("selfInstallBtn").hidden=false;$("selfInstallBtn").textContent="Nainstalovat verzi "+r.version;
@@ -503,6 +602,8 @@ $("selfCheckBtn").onclick=()=>{
     $("selfMsg").textContent={ready:"Je připravená nová verze "+r.version+". Ťukni na Nainstalovat.",none:"Máš nejnovější verzi.",nowf:"Ve tvém forku není sestavení aplikace (AAPS Builder Classic), aktualizuj ji z Disku.",nologin:"Nejdřív se přihlas.",error:"Nepodařilo se zjistit nebo stáhnout. Zkus to znovu později."}[r.state]||"";
     if(r.state==="ready")$("selfInstallBtn").textContent="Nainstalovat verzi "+r.version;
   },50)};
+$("abCheck").onclick=()=>{$("selfCheckBtn").onclick();const copy=()=>{$("abMsg").textContent=$("selfMsg").textContent;$("abInstall").hidden=$("selfInstallBtn").hidden;$("abInstall").textContent=$("selfInstallBtn").textContent};setTimeout(copy,200);setTimeout(copy,3000)};
+$("abInstall").onclick=()=>{try{AapsNative.selfInstall()}catch(e){}};
 $("selfInstallBtn").onclick=()=>{try{AapsNative.selfInstall()}catch(e){}};
 $("guideClose").onclick=closeGuide;$("guideDone").onclick=closeGuide;
 // First start: nobody is logged in yet, so show the guide straight away.
@@ -534,18 +635,23 @@ showExport();
 const gdhBoxes=[...document.querySelectorAll("[data-gdh]")];
 function gdhStatus(download){
   if(!window.AapsNative||!AapsNative.gdhCheck)return;
-  $("gdhCard").hidden=false;$("gdhDl").disabled=true;if(download)$("gdhMsg").textContent="Stahuji…";
+  const msg=t=>document.querySelectorAll(".gdhMsg").forEach(e=>e.textContent=t);
+  $("gdhCard").hidden=false;$("gdh2Card").hidden=false;if(download)msg("Stahuji…");
   setTimeout(()=>{let r={};try{r=JSON.parse(AapsNative.gdhCheck(!!download))}catch(e){}
-    const inst=[r.installed&&("GDH "+r.installed),r.installed2&&("GDH Second "+r.installed2)].filter(Boolean).join(", ")||"nic";
-    $("gdhInfo").innerHTML=r.tag?`Nejnovější: <b>${esc(r.tag)}</b><br>V telefonu: ${esc(inst)}`:"Nepodařilo se zjistit nejnovější verzi.";
-    const picked=gdhBoxes.some(b=>b.checked);$("gdhDl").disabled=!picked;
-    $("gdhDl").textContent=picked?"Stáhnout vybrané":"Vyber v Nastavení, co stahovat";
-    if(download)$("gdhMsg").textContent=r.waitWifi?"Čekám na Wi-Fi (Stahovat přes: Jen Wi-Fi).":r.state==="ok"?"Staženo. Instalace je níž.":"Stažení se nepovedlo. Zkus to znovu.";
-    if(download)showReady(false);
+    st.gdh=r;
+    for(const[k,id,v]of[["gdh","gdhFacts",r.installed],["gdh2","gdh2Facts",r.installed2]]){
+      const c=cleanV(v),ok=c&&r.tag&&c===r.tag;
+      $(id).innerHTML=`<div><span>Nejnovější</span><b>${r.tag?esc(r.tag):"nezjištěno"}</b></div>`
+        +`<div><span>V telefonu</span><b class="${ok?"okv":""}">${c?esc(c)+(ok?" ✓":" ↑"):"není"}</b></div>`;
+      const box=$(id).parentNode.querySelector("[data-gdhdl]");box.hidden=!(r.tag&&c!==r.tag);
+      box.textContent=gdhBoxes.some(b=>b.checked&&(b.dataset.gdh===k||b.dataset.gdh===k+"Wear"))?"Stáhnout "+r.tag:"Vyber v Nastavení, co stahovat";
+    }
+    if(download)msg(r.waitWifi?"Čekám na Wi-Fi (Stahovat přes: Jen Wi-Fi).":r.state==="ok"?"Staženo.":"Stažení se nepovedlo. Zkus to znovu.");
+    else msg(gdhBoxes.some(b=>b.checked)?"":"Co stahovat (telefon, hodinky), vybereš v Nastavení.");
+    if(download)showReady(false);else render();
   },50)}
 if(window.AapsNative&&AapsNative.gdhKinds){const k=(AapsNative.gdhKinds()||"").split(",");gdhBoxes.forEach(b=>b.checked=k.includes(b.dataset.gdh))}
 gdhBoxes.forEach(b=>b.onchange=()=>{try{AapsNative.gdhSave(gdhBoxes.filter(x=>x.checked).map(x=>x.dataset.gdh).join(","))}catch(e){}gdhStatus(false)});
-$("gdhDl").onclick=()=>gdhStatus(true);
 gdhStatus(false);
 }
 </script>

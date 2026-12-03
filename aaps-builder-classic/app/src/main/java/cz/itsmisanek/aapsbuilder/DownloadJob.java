@@ -136,6 +136,12 @@ public class DownloadJob extends JobService {
         for (String variant : new TreeSet<>(p.getAll().keySet())) {
             String tag = p.getString(variant, "");
             if (!ApkProvider.apkFile(context, variant).isFile()) continue;
+            // Already installed in this version: nothing left to do, so drop it.
+            if (Gdh.isInstalled(context, variant, tag)) {
+                ApkProvider.apkFile(context, variant).delete();
+                p.edit().remove(variant).apply();
+                continue;
+            }
             try {
                 out.put(new JSONObject().put("variant", variant).put("tag", tag)
                         .put("wear", variant.endsWith(Settings.WEAR_SUFFIX)));

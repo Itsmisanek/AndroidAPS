@@ -129,6 +129,13 @@ final class Gdh {
         return cm == null || cm.isActiveNetworkMetered();
     }
 
+    /** True when the phone APK of this kind is already installed in exactly this version. */
+    static boolean isInstalled(Context c, String kind, String tag) {
+        String pkg = "gdh".equals(kind) ? PKG : "gdh2".equals(kind) ? PKG_SECOND : null;
+        if (pkg == null || tag.isEmpty()) return false;
+        return installed(c, pkg).replace("_SECOND", "").equals(tag);
+    }
+
     /** Installed version name, or "" when the app is not on this phone. */
     @SuppressWarnings("deprecation")
     private static String installed(Context c, String pkg) {
