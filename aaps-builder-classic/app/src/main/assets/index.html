@@ -454,7 +454,7 @@ async function run(){
     say("runMsg",`Spuštěno (${vs.length}×): ${$("ver").value}, ${vs.join(", ")}. Trvá asi 15 minut, stav uvidíš v Přehledu.`);
     setTimeout(loadRuns,4000);
   }catch(e){
-    say("runMsg",e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write.":"Nepodařilo se spustit: "+e.message,1);
+    say("runMsg",(e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write. ":"Nepodařilo se spustit. ")+"GitHub: "+e.message+(e.status?" (kód "+e.status+")":""),1);
   }finally{$("runBtn").disabled=false}
 }
 
@@ -523,8 +523,8 @@ $("aapsDl").onclick=async()=>{const m=aapsMissing();if(!m.length)return;
     $("aapsDlMsg").textContent="Sestavení běží (asi 30 minut). Pak se samo stáhne"+(autoGet().wifiOnly?" přes Wi-Fi":"")+" a přijde upozornění k instalaci.";
     setTimeout(()=>{try{loadRuns()}catch(e){}},4000);
   }catch(e){
-    $("aapsDlMsg").textContent=e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write."
-      :"Sestavení se nepodařilo spustit: "+e.message+(e.status?" (kód "+e.status+")":"");
+    $("aapsDlMsg").textContent=(e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write. ":"")
+      +"GitHub: "+e.message+(e.status?" (kód "+e.status+")":"");
   }finally{$("aapsDl").disabled=false}};
 // AAPS apps on this phone that are ticked in Nastavení → Stáhnout (the child's phone cannot be seen from here).
 function tickedInst(){
