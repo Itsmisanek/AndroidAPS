@@ -114,6 +114,18 @@ public class MainActivity extends Activity {
                 o.put("lastDl", p.getString("last_dl", ""));
                 o.put("lastDlTime", p.getLong("last_dl_time", 0));
                 o.put("lastSeen", UpdateCheckJob.lastSeen(MainActivity.this));
+                // AAPS apps on this phone: name -> version without the flavour ending ("4.0.1").
+                JSONObject aaps = new JSONObject();
+                String[][] apps = {{"AAPS", "info.nightscout.androidaps"}, {"AAPSClient", "info.nightscout.aapsclient"},
+                        {"AAPSClient 2", "info.nightscout.aapsclient2"}, {"PumpControl", "info.nightscout.aapspumpcontrol"}};
+                for (String[] a : apps) {
+                    try {
+                        String v = getPackageManager().getPackageInfo(a[1], 0).versionName;
+                        if (v != null) aaps.put(a[0], v.split("-")[0]);
+                    } catch (PackageManager.NameNotFoundException ignored) {
+                    }
+                }
+                o.put("aapsInstalled", aaps);
             } catch (JSONException ignored) {
             }
             return o.toString();

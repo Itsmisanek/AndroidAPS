@@ -471,7 +471,10 @@ const st={aaps:{},gdh:null,ready:[],self:null,app:""};
 const cleanV=v=>(v||"").replace(/_SECOND$/,"");
 const vSet=(id,text,cls)=>{const e=$(id);e.textContent=text;e.className="v"+(cls?" "+cls:"")};
 function render(){
-  const a=st.aaps;vSet("vAaps",a.latest||"–",a.newer?"up":"");
+  const a=st.aaps,iv=Object.values(a.inst||{});
+  if(iv.length&&a.latest){const allOk=iv.every(v=>v===a.latest);const low=iv.find(v=>v!==a.latest);
+    vSet("vAaps",allOk?a.latest+" ✓":low+" → "+a.latest,allOk?"okc":"up")}
+  else vSet("vAaps",a.latest||"–",a.newer?"up":"");
   if(st.gdh){const g=st.gdh;
     for(const[id,v]of[["vGdh",g.installed],["vGdh2",g.installed2]]){const c=cleanV(v);
       vSet(id,!g.tag?"–":!c?g.tag:c===g.tag?c+" ✓":c+" → "+g.tag,!c||!g.tag?"":c===g.tag?"okc":"up")}}
@@ -517,7 +520,11 @@ function showFacts(latest){
   if(i.lastDl)$("fDl").textContent=i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):"");
   const newer=latest&&dlTag&&latest!==dlTag;
   $("fNewRow").hidden=!newer;if(newer)$("fNew").textContent=latest+" ↑";
-  st.aaps={latest,dlTag,newer};if(i.app)st.app=i.app;render();
+  st.aaps={latest,dlTag,newer,inst:i.aapsInstalled||{}};
+  // AAPS apps on this phone get their own tiles (the child's phone cannot be seen from here).
+  document.querySelectorAll("#facts .instTile").forEach(e=>e.remove());
+  for(const[n,v]of Object.entries(st.aaps.inst)){const ok=latest&&v===latest;
+    $("facts").insertAdjacentHTML("beforeend",`<div class="instTile"><span>${esc(n)} v telefonu</span><b class="${ok?"okv":""}">${esc(v)}${latest?(ok?" ✓":" ↑"):""}</b></div>`)}if(i.app)st.app=i.app;render();
 }
 showFacts("");
 // Downloaded APKs ready to install (DownloadJob). New ones pop up once, all stay listed in Přehled.
