@@ -1,6 +1,8 @@
 package cz.itsmisanek.aapsbuilder;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -22,6 +24,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Shows the bundled web app (assets/index.html). The page talks to the GitHub API itself;
@@ -31,6 +35,10 @@ public class MainActivity extends Activity {
     // A fixed https origin, so the page gets its own localStorage and GitHub's CORS accepts it.
     private static final String BASE = "https://aaps-builder.local/";
     private WebView web;
+    /** A Google Drive link like https://drive.google.com/drive/folders/ID?usp=sharing. */
+    private static final Pattern DRIVE_LINK = Pattern.compile("https://drive\\.google\\.com/\\S+");
+    /** Folder link shared to the app before the page was ready; the page takes it via takeDrive(). */
+    private volatile String sharedDrive = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,6 +85,7 @@ public class MainActivity extends Activity {
         } else {
             web.loadDataWithBaseURL(BASE, readAsset("index.html"), "text/html", "utf-8", null);
         }
+        handleShare(getIntent());
     }
 
     private class Bridge {
@@ -158,6 +167,20 @@ public class MainActivity extends Activity {
             DownloadJob.clearReady(MainActivity.this);
         }
 
+        /** Opens Google Disk so the user can find the folder and share or copy its link. */
+        @JavascriptInterface
+        public void openDrive() {
+            runOnUiThread(MainActivity.this::openDriveApp);
+        }
+
+        /** A folder link shared to the app before the page was ready, once. */
+        @JavascriptInterface
+        public String takeDrive() {
+            String link = sharedDrive;
+            sharedDrive = "";
+            return link;
+        }
+
         @JavascriptInterface
         public void clear() {
             Settings.clearToken(MainActivity.this);
@@ -169,6 +192,59 @@ public class MainActivity extends Activity {
         super.onResume();
         // A download may have finished while the app was in the background.
         if (web != null) web.evaluateJavascript("window.showReady&&showReady(true)", null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleShare(intent);
+    }
+
+    /** "Sdílet" from Google Disk: takes the Drive link from the shared text. */
+    private void handleShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        String link = driveLink(intent.getStringExtra(Intent.EXTRA_TEXT));
+        if (link.isEmpty()) return;
+        sharedDrive = link;
+        if (web != null) web.evaluateJavascript("window.gotDrive&&gotDrive(" + JSONObject.quote(link) + ",true)", null);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // Android lets an app read the clipboard only while it has focus. "Kopírovat odkaz" in Disk
+        // puts the folder link there; the page offers it only while the user is picking a folder.
+        if (!hasFocus || web == null) return;
+        String link = "";
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            ClipData clip = cm == null ? null : cm.getPrimaryClip();
+            if (clip != null && clip.getItemCount() > 0) {
+                CharSequence text = clip.getItemAt(0).getText();
+                link = driveLink(text == null ? null : text.toString());
+            }
+        } catch (RuntimeException ignored) {
+        }
+        if (!link.isEmpty()) web.evaluateJavascript("window.gotDrive&&gotDrive(" + JSONObject.quote(link) + ",false)", null);
+    }
+
+    private static String driveLink(String text) {
+        if (text == null) return "";
+        Matcher m = DRIVE_LINK.matcher(text);
+        return m.find() ? m.group() : "";
+    }
+
+    /** Opens the Google Drive app (or the web page when the app is missing). */
+    private void openDriveApp() {
+        Intent app = getPackageManager().getLaunchIntentForPackage("com.google.android.apps.docs");
+        try {
+            if (app != null) {
+                startActivity(app);
+                return;
+            }
+        } catch (ActivityNotFoundException ignored) {
+        }
+        openExternal(Uri.parse("https://drive.google.com/drive/my-drive"));
     }
 
     private void openExternalSettings() {
