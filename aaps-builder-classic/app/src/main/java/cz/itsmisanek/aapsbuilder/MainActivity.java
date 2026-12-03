@@ -24,9 +24,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -141,25 +140,14 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * "Stáhnout do telefonu" in Přehled: builds the given AAPS types of this version (only those
-         * not built yet) and then downloads them like the automatic download. The answer ("ok" or
-         * "error") goes to the page's onAapsDownload(state).
+         * "Stáhnout" in Přehled, after the page has started the build: waits for these AAPS types
+         * of this version and downloads them like the automatic download.
          */
         @JavascriptInterface
-        public void aapsDownload(String tag, String variants) {
-            new Thread(() -> {
-                Settings s = Settings.load(MainActivity.this);
-                List<String> types = new ArrayList<>();
-                for (String v : variants.split(",")) if (Settings.isVariant(v) && !types.contains(v)) types.add(v);
-                boolean ok = !types.isEmpty() && !s.user.isEmpty() && !s.token.isEmpty()
-                        && UpdateCheckJob.startBuild(s, types);
-                if (ok) DownloadJob.start(MainActivity.this, tag, new HashSet<>(types));
-                String state = ok ? "ok" : "error";
-                runOnUiThread(() -> {
-                    if (web != null) web.evaluateJavascript(
-                            "window.onAapsDownload&&onAapsDownload(" + JSONObject.quote(state) + ")", null);
-                });
-            }).start();
+        public void aapsWait(String tag, String variants) {
+            Set<String> types = new HashSet<>();
+            for (String v : variants.split(",")) if (Settings.isVariant(v)) types.add(v);
+            if (!types.isEmpty()) DownloadJob.start(MainActivity.this, tag, types);
         }
 
         /** GitHub call for the page, in the background; the answer goes to onApi(id, json). */

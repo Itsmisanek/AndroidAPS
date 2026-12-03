@@ -510,17 +510,22 @@ function aapsMissing(){
 }
 function aapsDlShow(){
   const m=aapsMissing(),b=$("aapsDl");
-  b.hidden=!m.length||!window.AapsNative||!AapsNative.aapsDownload;
+  b.hidden=!m.length||!window.AapsNative||!AapsNative.aapsWait;
   if(m.length)b.textContent=`⬇ Stáhnout ${st.aaps.latest}: ${m.map(vName).join(", ")}`;
 }
-$("aapsDl").onclick=()=>{const m=aapsMissing();if(!m.length)return;
+// Starts "AAPS Auto Update" for the missing types (it skips what is already built), then the app
+// waits for the result and downloads it.
+$("aapsDl").onclick=async()=>{const m=aapsMissing();if(!m.length)return;
   $("aapsDl").disabled=true;$("aapsDlMsg").textContent="Spouštím sestavení…";
-  try{AapsNative.aapsDownload(st.aaps.latest,m.join(","))}catch(e){$("aapsDl").disabled=false}};
-window.onAapsDownload=state=>{$("aapsDl").disabled=false;
-  $("aapsDlMsg").textContent=state==="ok"
-    ?"Sestavení běží (asi 30 minut). Pak se samo stáhne"+(autoGet().wifiOnly?" přes Wi-Fi":"")+" a přijde upozornění k instalaci."
-    :"Sestavení se nepodařilo spustit. Zkontroluj připojení a přihlášení a zkus to znovu.";
-  setTimeout(()=>{try{loadRuns()}catch(e){}},3000)};
+  try{
+    await gh(`/repos/${user}/${REPO}/actions/workflows/aaps-auto-update.yml/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{variants:m.join(",")}})});
+    AapsNative.aapsWait(st.aaps.latest,m.join(","));
+    $("aapsDlMsg").textContent="Sestavení běží (asi 30 minut). Pak se samo stáhne"+(autoGet().wifiOnly?" přes Wi-Fi":"")+" a přijde upozornění k instalaci.";
+    setTimeout(()=>{try{loadRuns()}catch(e){}},4000);
+  }catch(e){
+    $("aapsDlMsg").textContent=e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write."
+      :"Sestavení se nepodařilo spustit: "+e.message+(e.status?" (kód "+e.status+")":"");
+  }finally{$("aapsDl").disabled=false}};
 // AAPS apps on this phone that are ticked in Nastavení → Stáhnout (the child's phone cannot be seen from here).
 function tickedInst(){
   const names=new Set(autoGet().dl.map(v=>INST_NAME[v.replace(/(Release|Debug)$/,"")]));
