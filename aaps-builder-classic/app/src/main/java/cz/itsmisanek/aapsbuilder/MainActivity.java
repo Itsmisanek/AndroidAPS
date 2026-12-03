@@ -125,6 +125,18 @@ public class MainActivity extends Activity {
             return SelfUpdate.check(MainActivity.this, false).toString();
         }
 
+        /** Same check in the background; the answer goes to the page's onSelfCheck(json). */
+        @JavascriptInterface
+        public void selfCheckAsync() {
+            new Thread(() -> {
+                String json = SelfUpdate.check(MainActivity.this, false).toString();
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript(
+                            "window.onSelfCheck&&onSelfCheck(" + JSONObject.quote(json) + ")", null);
+                });
+            }).start();
+        }
+
         /** Opens the installer for the downloaded new version of this app. */
         @JavascriptInterface
         public void selfInstall() {
