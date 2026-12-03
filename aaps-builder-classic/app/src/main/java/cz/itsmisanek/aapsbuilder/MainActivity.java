@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     /** True when this app opened another screen itself; then onResume keeps the current tab. */
     private boolean keepTab;
     private static final int PICK_FOLDER = 42;
+    /** Which folder the picker is for: "" (AAPS) or "Gdh" (GlucoDataHandler). */
+    private String pickGroup = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -196,8 +198,9 @@ public class MainActivity extends Activity {
 
         /** Opens the system folder picker; the answer comes in onActivityResult. */
         @JavascriptInterface
-        public void pickFolder() {
+        public void pickFolder(String group) {
             runOnUiThread(() -> {
+                pickGroup = group;
                 keepTab = true; // come back to Nastavení after picking
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER);
@@ -208,25 +211,25 @@ public class MainActivity extends Activity {
 
         /** Save folder for the page: {"folder": "Download / AAPS", "picked": true, "auto": false}. */
         @JavascriptInterface
-        public String exportInfo() {
+        public String exportInfo(String group) {
             JSONObject o = new JSONObject();
             try {
-                o.put("folder", Export.folderName(MainActivity.this));
-                o.put("picked", Export.folder(MainActivity.this) != null);
-                o.put("auto", Export.auto(MainActivity.this));
+                o.put("folder", Export.folderName(MainActivity.this, group));
+                o.put("picked", Export.folder(MainActivity.this, group) != null);
+                o.put("auto", Export.auto(MainActivity.this, group));
             } catch (JSONException ignored) {
             }
             return o.toString();
         }
 
         @JavascriptInterface
-        public void exportAuto(boolean on) {
-            Export.setAuto(MainActivity.this, on);
+        public void exportAuto(String group, boolean on) {
+            Export.setAuto(MainActivity.this, group, on);
         }
 
         @JavascriptInterface
-        public void exportDefault() {
-            Export.setFolder(MainActivity.this, null);
+        public void exportDefault(String group) {
+            Export.setFolder(MainActivity.this, group, null);
         }
 
         /** Copies all ready APKs to the save folder. Returns the count, or -1 when a folder must be picked. */
@@ -293,7 +296,7 @@ public class MainActivity extends Activity {
         try {
             getContentResolver().takePersistableUriPermission(tree,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            Export.setFolder(this, tree);
+            Export.setFolder(this, pickGroup, tree);
         } catch (SecurityException ignored) {
         }
         if (web != null) web.evaluateJavascript("window.showExport&&showExport()", null);

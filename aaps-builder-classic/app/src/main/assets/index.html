@@ -178,8 +178,12 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <label class="chk"><input type="checkbox" data-gdh="gdhWear"> <span>⌚ GDH hodinky<br><span class="small">pošleš z telefonu do hodinek</span></span></label>
   <label class="chk"><input type="checkbox" data-gdh="gdh2"> <span>GDH Second<br><span class="small">druhá instalace, telefon</span></span></label>
   <label class="chk"><input type="checkbox" data-gdh="gdh2Wear"> <span>⌚ GDH Second hodinky<br><span class="small">pošleš z telefonu do hodinek</span></span></label>
+  <p>Složka pro GlucoDataHandler: <b id="expFolderGdh">–</b></p>
+  <button id="expPickGdh">📁 Vybrat složku pro GDH</button>
+  <button class="alt" id="expDefaultGdh" hidden>Výchozí (Stažené soubory / GlucoDataHandler)</button>
+  <label class="chk"><input type="checkbox" id="expAutoGdh"> <span>Každé stažení GDH uložit i sem</span></label>
 
-  <h2 class="gap">Složka pro stažené</h2>
+  <h2 class="gap">Složka pro stažené AAPS</h2>
   <p>Ukládat do: <b id="expFolder">–</b></p>
   <button id="expPick">📁 Vybrat složku</button>
   <button class="alt" id="expDefault" hidden>Výchozí (Stažené soubory / AAPS Builder)</button>
@@ -481,18 +485,23 @@ if(user&&token)login();
 showReady(true);
 $("buildWear").checked=store.get("buildWear")!=="0";
 // Save folder for downloaded APKs (Export.java).
+// Two folders: AAPS (group "") and GlucoDataHandler (group "Gdh"); the element ids end with the group.
 function showExport(){
-  let i=null;try{i=JSON.parse(AapsNative.exportInfo())}catch(e){}
-  if(!i)return;
-  $("expFolder").textContent=i.folder;$("expDefault").hidden=!i.picked;$("expAuto").checked=!!i.auto;
+  for(const g of ["","Gdh"]){
+    let i=null;try{i=JSON.parse(AapsNative.exportInfo(g))}catch(e){}
+    if(!i)continue;
+    $("expFolder"+g).textContent=i.folder;$("expDefault"+g).hidden=!i.picked;$("expAuto"+g).checked=!!i.auto;
+  }
   $("readySaveMsg").textContent="";
 }
 window.showExport=showExport;
-$("expPick").onclick=()=>{try{AapsNative.pickFolder()}catch(e){}};
-$("expDefault").onclick=()=>{try{AapsNative.exportDefault()}catch(e){}showExport()};
-$("expAuto").onchange=()=>{try{AapsNative.exportAuto($("expAuto").checked)}catch(e){}};
+for(const g of ["","Gdh"]){
+  $("expPick"+g).onclick=()=>{try{AapsNative.pickFolder(g)}catch(e){}};
+  $("expDefault"+g).onclick=()=>{try{AapsNative.exportDefault(g)}catch(e){}showExport()};
+  $("expAuto"+g).onchange=()=>{try{AapsNative.exportAuto(g,$("expAuto"+g).checked)}catch(e){}};
+}
 $("readySave").onclick=()=>{let n=0;try{n=AapsNative.exportReady()}catch(e){n=0}
-  $("readySaveMsg").textContent=n<0?"Nejdřív vyber složku v Nastavení.":n>0?`Uloženo ${n}× do: ${$("expFolder").textContent}`:"Uložení se nepovedlo.";};
+  $("readySaveMsg").textContent=n<0?"Nejdřív vyber složku v Nastavení.":n>0?`Uloženo ${n}× (AAPS do: ${$("expFolder").textContent}, GDH do: ${$("expFolderGdh").textContent})`:"Uložení se nepovedlo.";};
 showExport();
 // GlucoDataHandler (Gdh.java): choice in Nastavení, status and download in Přehled. Only inside the app.
 const gdhBoxes=[...document.querySelectorAll("[data-gdh]")];

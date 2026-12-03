@@ -20,11 +20,21 @@ import java.io.OutputStream;
 
 /**
  * Copies downloaded APKs (they live in the app's private files folder) to a folder the user can see:
- * the folder picked in Nastavení, or by default Download/AAPS Builder.
+ * the folder picked in Nastavení, or by default Download/AAPS Builder. GlucoDataHandler has its own
+ * folder (group "Gdh", default Download/GlucoDataHandler); AAPS uses group "".
  */
 final class Export {
     private static final String PREFS = "export";
-    static final String DEFAULT_DIR = "AAPS Builder";
+    static final String GDH = "Gdh";
+
+    /** Group of a downloaded APK: "Gdh" for GlucoDataHandler, "" for AAPS. */
+    static String group(String variant) {
+        return variant.startsWith("gdh") ? GDH : "";
+    }
+
+    static String defaultDir(String group) {
+        return GDH.equals(group) ? "GlucoDataHandler" : "AAPS Builder";
+    }
 
     private Export() {
     }
@@ -34,27 +44,27 @@ final class Export {
     }
 
     /** The picked folder (a document tree), or null for the default Download/AAPS Builder. */
-    static Uri folder(Context c) {
-        String s = prefs(c).getString("tree", "");
+    static Uri folder(Context c, String group) {
+        String s = prefs(c).getString("tree" + group, "");
         return s.isEmpty() ? null : Uri.parse(s);
     }
 
-    static void setFolder(Context c, Uri tree) {
-        prefs(c).edit().putString("tree", tree == null ? "" : tree.toString()).apply();
+    static void setFolder(Context c, String group, Uri tree) {
+        prefs(c).edit().putString("tree" + group, tree == null ? "" : tree.toString()).apply();
     }
 
-    static boolean auto(Context c) {
-        return prefs(c).getBoolean("auto", false);
+    static boolean auto(Context c, String group) {
+        return prefs(c).getBoolean("auto" + group, false);
     }
 
-    static void setAuto(Context c, boolean on) {
-        prefs(c).edit().putBoolean("auto", on).apply();
+    static void setAuto(Context c, String group, boolean on) {
+        prefs(c).edit().putBoolean("auto" + group, on).apply();
     }
 
     /** Folder name for the page, e.g. "Download/AAPS" or the default. */
-    static String folderName(Context c) {
-        Uri tree = folder(c);
-        if (tree == null) return "Stažené soubory / " + DEFAULT_DIR;
+    static String folderName(Context c, String group) {
+        Uri tree = folder(c, group);
+        if (tree == null) return "Stažené soubory / " + defaultDir(group);
         String id = DocumentsContract.getTreeDocumentId(tree);
         int colon = id.indexOf(':');
         String path = colon >= 0 ? id.substring(colon + 1) : id;
@@ -98,9 +108,10 @@ final class Export {
         if (!src.isFile()) return 0;
         String name = fileName(variant, tag);
         ContentResolver cr = c.getContentResolver();
+        String group = group(variant);
         Uri target;
         try {
-            Uri tree = folder(c);
+            Uri tree = folder(c, group);
             if (tree != null) {
                 Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
                 target = DocumentsContract.createDocument(cr, parent, ApkProvider.MIME, name);
@@ -108,7 +119,7 @@ final class Export {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                 v.put(MediaStore.MediaColumns.MIME_TYPE, ApkProvider.MIME);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + DEFAULT_DIR);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + defaultDir(group));
                 target = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             } else {
                 return -1; // Android 8 and 9: the user must pick a folder first
@@ -128,7 +139,7 @@ final class Export {
 
     /** After a download: copy it too when the user turned this on. Never fails the download. */
     static void afterDownload(Context c, String variant, String tag) {
-        if (!auto(c)) return;
+        if (!auto(c, group(variant))) return;
         try {
             save(c, variant, tag);
         } catch (RuntimeException ignored) {
