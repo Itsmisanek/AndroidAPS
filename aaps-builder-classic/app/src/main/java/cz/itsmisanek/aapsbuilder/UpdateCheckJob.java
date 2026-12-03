@@ -8,6 +8,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -98,10 +100,18 @@ public class UpdateCheckJob extends JobService {
         return true;
     }
 
-    /** Starts "AAPS Auto Update". It builds fullRelease and aapsclientRelease of the newest version. */
+    /**
+     * Starts "AAPS Auto Update" for the newest version. It always builds fullRelease and
+     * aapsclientRelease (they go to Google Drive), plus every type chosen for download here.
+     */
     private static boolean startAutoBuild(Settings s) {
+        List<String> types = new ArrayList<>();
+        types.add(Settings.VARIANT_FULL);
+        types.add(Settings.VARIANT_CLIENT);
+        for (String v : s.variants) if (!types.contains(v)) types.add(v);
+        String body = "{\"ref\":\"master\",\"inputs\":{\"variants\":\"" + String.join(",", types) + "\"}}";
         return GitHub.post("/repos/" + s.user + "/AndroidAPS/actions/workflows/aaps-auto-update.yml/dispatches",
-                s.token, "{\"ref\":\"master\"}");
+                s.token, body);
     }
 
     /**

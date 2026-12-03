@@ -17,6 +17,12 @@ on:
     paths:
       - '.github/workflows/aaps-auto-update.yml'
   workflow_dispatch:
+    inputs:
+      variants:
+        description: 'Which types to build (comma list), e.g. fullRelease,aapsclientRelease,aapsclient2Release,pumpcontrolDebug'
+        required: false
+        default: 'fullRelease,aapsclientRelease'
+        type: string
 
 concurrency:
   group: aaps-auto-update
@@ -54,7 +60,23 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          WANTED: ${{ inputs.variants }}
         run: |
+          # The daily run builds AAPS + AAPSClient. The AAPS Builder app can ask for more types.
+          LIST=()
+          for V in $(printf '%s' "${WANTED:-fullRelease,aapsclientRelease}" | tr ',' ' '); do
+            if [[ "$V" =~ ^(full|aapsclient|aapsclient2|pumpcontrol)(Release|Debug)$ ]]; then LIST+=("$V"); else echo "⚠️ Skipping unknown type: $V"; fi
+          done
+          [ ${#LIST[@]} -eq 0 ] && LIST=(fullRelease aapsclientRelease)
+          # Drive file name of a type, same as the build job: fullRelease -> aaps-<tag>.apk,
+          # aapsclientRelease -> aaps-<tag>-aapsclient.apk, fullDebug -> aaps-<tag>-debug.apk,
+          # aapsclientDebug -> aaps-<tag>-aapsclient-debug.apk
+          drive_name() {
+            local F="${1%Release}"; F="${F%Debug}"; local S=""
+            [ "$F" != "full" ] && S="-$F"
+            [[ "$1" == *Debug ]] && S="$S-debug"
+            echo "aaps-${TAG}${S}.apk"
+          }
           out() {
             if [ $# -eq 0 ]; then
               echo "build=false" >> "$GITHUB_OUTPUT"; echo 'variants=[]' >> "$GITHUB_OUTPUT"
@@ -66,7 +88,7 @@ jobs:
           if [ -z "$S_GDRIVE_OAUTH2" ]; then
             echo "ℹ️ No GDRIVE_OAUTH2: Google Drive is not used, checking GitHub artifacts."
             VARIANTS=()
-            for V in fullRelease aapsclientRelease; do
+            for V in "${LIST[@]}"; do
               N=$(gh api "repos/$REPO/actions/artifacts?name=aaps-${TAG}-${V}&per_page=5" \
                 --jq '[.artifacts[] | select(.expired == false)] | length')
               if [ "${N:-0}" -gt 0 ]; then
@@ -100,19 +122,15 @@ jobs:
               "https://www.googleapis.com/drive/v3/files?q=${ENC}&fields=files(id)" | jq '.files | length'
           }
           VARIANTS=()
-          # fullRelease -> aaps-<tag>.apk, aapsclientRelease -> aaps-<tag>-aapsclient.apk
-          if [ "$(exists "aaps-${TAG}.apk")" -gt 0 ]; then
-            echo "✅ aaps-${TAG}.apk is already on Google Drive."
-          else
-            echo "🆕 aaps-${TAG}.apk missing, will build fullRelease."
-            VARIANTS+=("fullRelease")
-          fi
-          if [ "$(exists "aaps-${TAG}-aapsclient.apk")" -gt 0 ]; then
-            echo "✅ aaps-${TAG}-aapsclient.apk is already on Google Drive."
-          else
-            echo "🆕 aaps-${TAG}-aapsclient.apk missing, will build aapsclientRelease."
-            VARIANTS+=("aapsclientRelease")
-          fi
+          for V in "${LIST[@]}"; do
+            N=$(drive_name "$V")
+            if [ "$(exists "$N")" -gt 0 ]; then
+              echo "✅ $N is already on Google Drive."
+            else
+              echo "🆕 $N missing, will build $V."
+              VARIANTS+=("$V")
+            fi
+          done
           if [ ${#VARIANTS[@]} -eq 0 ]; then
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo 'variants=[]' >> "$GITHUB_OUTPUT"

@@ -163,7 +163,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
   <h2>Aplikace</h2>
   <div class="apps">
     <div class="appbox">
-      <button class="app" data-app="aaps"><span class="ic" style="background:#2f6fd6">AAPS</span><span><span class="nm">AAPS</span><span class="st">AAPS a AAPSClient · sestavení z GitHubu</span></span><span class="v" id="vAaps">–</span></button>
+      <button class="app" data-app="aaps"><span class="ic" style="background:#2f6fd6">AAPS</span><span><span class="nm">AAPS</span><span class="st" id="stAaps">AAPS a AAPSClient · sestavení z GitHubu</span></span><span class="v" id="vAaps">–</span></button>
       <div class="detail" id="d-aaps" hidden>
         <div class="facts" id="facts">
           <div><span>Nejnovější AAPS</span><b id="fLatest">–</b></div>
@@ -179,7 +179,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       </div>
     </div>
     <div class="appbox" id="gdhCard" hidden>
-      <button class="app" data-app="gdh"><span class="ic" style="background:#1f7a6a">GDH</span><span><span class="nm">GlucoDataHandler</span><span class="st">telefon + ⌚ hodinky</span></span><span class="v" id="vGdh">–</span></button>
+      <button class="app" data-app="gdh"><span class="ic" style="background:#1f7a6a">GDH</span><span><span class="nm">GlucoDataHandler</span><span class="st" id="stGdh">telefon + ⌚ hodinky</span></span><span class="v" id="vGdh">–</span></button>
       <div class="detail" id="d-gdh" hidden>
         <div class="facts" id="gdhFacts"></div>
         <button id="gdhDl" data-gdhdl hidden>Stáhnout novou verzi</button>
@@ -188,7 +188,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       </div>
     </div>
     <div class="appbox" id="gdh2Card" hidden>
-      <button class="app" data-app="gdh2"><span class="ic" style="background:#2a6f8f">GDH2</span><span><span class="nm">GDH Second</span><span class="st">druhá instalace + ⌚ hodinky</span></span><span class="v" id="vGdh2">–</span></button>
+      <button class="app" data-app="gdh2"><span class="ic" style="background:#2a6f8f">GDH2</span><span><span class="nm">GDH Second</span><span class="st" id="stGdh2">druhá instalace + ⌚ hodinky</span></span><span class="v" id="vGdh2">–</span></button>
       <div class="detail" id="d-gdh2" hidden>
         <div class="facts" id="gdh2Facts"></div>
         <button data-gdhdl hidden>Stáhnout novou verzi</button>
@@ -231,8 +231,8 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
   <p class="small">O nové verzi AAPS tě aplikace upozorní vždy. Tady nastavíš, jestli ji má i sama sestavit a stáhnout.</p>
   <label class="chk"><input type="checkbox" id="autoBuild"> Sama sestav a stáhni do telefonu</label>
   <label>Stáhnout</label>
-  <label class="chk"><input type="checkbox" id="dlClient"> <span>AAPSClient<br><span class="small">sledování dítěte, pro telefon rodiče</span></span></label>
-  <label class="chk"><input type="checkbox" id="dlFull"> <span>AAPS plná verze<br><span class="small">řídí pumpu, pro telefon dítěte</span></span></label>
+  <div id="dlList"></div>
+  <details id="dlMoreBox"><summary>Testovací verze (Debug)</summary><div id="dlMore"></div></details>
   <label class="chk"><input type="checkbox" id="dlWear"> <span>⌚ Hodinky (Wear)<br><span class="small">ke každé zaškrtnuté verzi i APK pro hodinky; z telefonu ho pošleš do hodinek</span></span></label>
   <label>Stahovat přes</label>
   <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
@@ -457,12 +457,25 @@ async function loadRuns(){
   }catch(e){$("runList").textContent="Stav se nepodařilo načíst: "+e.message}
 }
 
-const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[$("dlFull").checked&&"fullRelease",$("dlClient").checked&&"aapsclientRelease"].filter(Boolean),wear:$("dlWear").checked,wifiOnly:!$("netAny").checked});
-function pushNative(){const a=autoGet();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.concat(a.wear?["wear"]:[]).join(","),a.wifiOnly)}catch(e){}}
+// Settings → Stáhnout: all 8 types the build can make. Test (Debug) types are folded away.
+const DL_TYPES=["aapsclientRelease","aapsclient2Release","fullRelease","pumpcontrolRelease","aapsclientDebug","aapsclient2Debug","fullDebug","pumpcontrolDebug"];
+const vName=v=>{const b=v.replace(/Debug$/,"Release");return (VLABEL[b]||[b])[0]+(/Debug$/.test(v)?" (testovací)":"")};
+$("dlList").innerHTML=DL_TYPES.filter(v=>/Release$/.test(v)).map(v=>`<label class="chk"><input type="checkbox" class="dlv" value="${v}"> <span>${esc(VLABEL[v][0])}<br><span class="small">${esc(VLABEL[v][1])}</span></span></label>`).join("");
+$("dlMore").innerHTML=DL_TYPES.filter(v=>/Debug$/.test(v)).map(v=>`<label class="chk"><input type="checkbox" class="dlv" value="${v}"> <span>${esc(vName(v))}<br><span class="small">ladicí verze, běžně nepotřebuješ</span></span></label>`).join("");
+const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[...document.querySelectorAll(".dlv:checked")].map(i=>i.value),wear:$("dlWear").checked,wifiOnly:!$("netAny").checked});
+// Přehled shows under each app what is ticked in Nastavení to download.
+function showPicked(){
+  const a=autoGet(),none="Stahování: nic nevybráno (Nastavení)";
+  $("stAaps").textContent=a.dl.length?"Stahuji: "+a.dl.map(vName).join(", ")+(a.wear?" + ⌚ hodinky":""):none;
+  for(const[k,id]of[["gdh","stGdh"],["gdh2","stGdh2"]]){
+    const on=w=>!!document.querySelector(`[data-gdh="${k+w}"]:checked`),t=[on("")&&"telefon",on("Wear")&&"⌚ hodinky"].filter(Boolean);
+    $(id).textContent=t.length?"Stahuji: "+t.join(" + "):none}
+}
+function pushNative(){const a=autoGet();showPicked();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.concat(a.wear?["wear"]:[]).join(","),a.wifiOnly)}catch(e){}}
 {let a={autoBuild:false,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
 if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
-$("autoBuild").checked=a.autoBuild;$("dlFull").checked=a.dl.includes("fullRelease");$("dlClient").checked=a.dl.includes("aapsclientRelease");$("dlWear").checked=!!a.wear;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
-["autoBuild","dlFull","dlClient","dlWear","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);
+$("autoBuild").checked=a.autoBuild;document.querySelectorAll(".dlv").forEach(i=>i.checked=a.dl.includes(i.value));$("dlMoreBox").open=a.dl.some(v=>/Debug$/.test(v));showPicked();$("dlWear").checked=!!a.wear;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
+["autoBuild","dlWear","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);document.querySelectorAll(".dlv").forEach(i=>i.onchange=pushNative);
 // A new choice hides the old "Spuštěno: …" line, so it never shows a different type than the one picked.
 $("ver").addEventListener("change",()=>say("runMsg",""));
 // Header facts come from the app (AapsNative.info); in a plain browser they stay hidden.
@@ -480,7 +493,7 @@ function render(){
       vSet(id,!g.tag?"–":!c?g.tag:c===g.tag?c+" ✓":c+" → "+g.tag,!c||!g.tag?"":c===g.tag?"okc":"up")}}
   vSet("vSelf",st.self?st.app+" → "+st.self:(st.app?st.app+" ✓":"–"),st.self?"up":"okc");
   // Notices: only new things.
-  const al=[],nm=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||v.replace(/Wear$/,"");
+  const al=[],nm=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||vName(v.replace(/Wear$/,""));
   if(st.self)al.push(["🔄",`Nová verze AAPS Builder ${st.self}`,`Teď máš ${st.app}.`,"Nainstalovat",'data-selfinstall']);
   if(a.newer)al.push(["🔔",`Vyšla AAPS ${a.latest}`,`Naposledy staženo: ${a.dlTag}.`,"Sestavit",'data-gobuild']);
   if(st.gdh&&st.gdh.tag)for(const[k,lab,v]of[["gdh","GlucoDataHandler",st.gdh.installed],["gdh2","GDH Second",st.gdh.installed2]]){
@@ -531,7 +544,7 @@ showFacts("");
 function showReady(pop){
   let list=[];try{list=window.AapsNative&&AapsNative.readyList?JSON.parse(AapsNative.readyList()):[]}catch(e){}
   st.ready=list;
-  const name=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||v.replace(/Wear$/,"");
+  const name=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||vName(v.replace(/Wear$/,""));
   const btn=r=>r.wear
     ?`<button class="alt" data-share="${esc(r.variant)}">⌚ Poslat do hodinek: ${esc(name(r.variant))} ${esc(r.tag)}</button>`
     :`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(name(r.variant))} ${esc(r.tag)}</button>`;
@@ -660,7 +673,8 @@ function gdhStatus(download){
     if(download)showReady(false);else render();
   },50)}
 if(window.AapsNative&&AapsNative.gdhKinds){const k=(AapsNative.gdhKinds()||"").split(",");gdhBoxes.forEach(b=>b.checked=k.includes(b.dataset.gdh))}
-gdhBoxes.forEach(b=>b.onchange=()=>{try{AapsNative.gdhSave(gdhBoxes.filter(x=>x.checked).map(x=>x.dataset.gdh).join(","))}catch(e){}gdhStatus(false)});
+showPicked();
+gdhBoxes.forEach(b=>b.onchange=()=>{try{AapsNative.gdhSave(gdhBoxes.filter(x=>x.checked).map(x=>x.dataset.gdh).join(","))}catch(e){}showPicked();gdhStatus(false)});
 gdhStatus(false);
 }
 </script>

@@ -18,7 +18,7 @@ final class Settings {
     final String user;
     final String token;
     final boolean autoBuild;
-    /** APKs to download to this phone: fullRelease and/or aapsclientRelease. */
+    /** APKs to download to this phone, e.g. fullRelease, aapsclient2Release, pumpcontrolDebug. */
     final List<String> variants = new ArrayList<>();
     final boolean wifiOnly;
     /** Also download the watch (Wear) APK of each variant. Stored as the word "wear" in "variants". */
@@ -30,7 +30,7 @@ final class Settings {
         autoBuild = p.getBoolean("autoBuild", false);
         for (String v : p.getString("variants", VARIANT_CLIENT).split(",")) {
             if (WEAR.equals(v)) continue;
-            if ((VARIANT_FULL.equals(v) || VARIANT_CLIENT.equals(v)) && !variants.contains(v)) variants.add(v);
+            if (isVariant(v) && !variants.contains(v)) variants.add(v);
         }
         wifiOnly = p.getBoolean("wifiOnly", true);
         wear = ("," + p.getString("variants", "") + ",").contains("," + WEAR + ",");
@@ -59,7 +59,31 @@ final class Settings {
         return autoBuild && !user.isEmpty() && !token.isEmpty();
     }
 
+    /** One of the 8 types the build can make: full, aapsclient, aapsclient2, pumpcontrol × Release, Debug. */
+    static boolean isVariant(String v) {
+        return v != null && v.matches("(full|aapsclient|aapsclient2|pumpcontrol)(Release|Debug)");
+    }
+
     static String label(String variant) {
-        return VARIANT_FULL.equals(variant) ? "AAPS" : "AAPSClient";
+        boolean debug = variant.endsWith("Debug");
+        String base = variant.replaceAll("(Release|Debug)$", "");
+        String name;
+        switch (base) {
+            case "full":
+                name = "AAPS";
+                break;
+            case "aapsclient":
+                name = "AAPSClient";
+                break;
+            case "aapsclient2":
+                name = "AAPSClient 2";
+                break;
+            case "pumpcontrol":
+                name = "PumpControl";
+                break;
+            default:
+                name = base;
+        }
+        return debug ? name + " (testovací)" : name;
     }
 }
