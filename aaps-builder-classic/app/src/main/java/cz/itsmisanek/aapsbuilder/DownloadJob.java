@@ -108,6 +108,7 @@ public class DownloadJob extends JobService {
                             .apply();
                     prefs.edit().putStringSet("done", done).apply();
                     context.getSharedPreferences(READY, MODE_PRIVATE).edit().putString(variant, tag).apply();
+                    Export.afterDownload(context, variant, tag);
                     notifyReady(context, tag);
                 }
             } catch (Exception ignored) {

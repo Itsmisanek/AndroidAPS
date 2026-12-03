@@ -105,6 +105,7 @@ final class Gdh {
                 }
                 if (download(c, a.getString("browser_download_url"), k)) {
                     ready.edit().putString(k, tag).apply();
+                    Export.afterDownload(c, k, tag);
                     n++;
                 }
             }

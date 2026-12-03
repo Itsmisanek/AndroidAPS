@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private volatile String sharedDrive = "";
     /** True when this app opened another screen itself; then onResume keeps the current tab. */
     private boolean keepTab;
+    private static final int PICK_FOLDER = 42;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -193,6 +194,47 @@ public class MainActivity extends Activity {
             return Gdh.check(MainActivity.this, false, download).toString();
         }
 
+        /** Opens the system folder picker; the answer comes in onActivityResult. */
+        @JavascriptInterface
+        public void pickFolder() {
+            runOnUiThread(() -> {
+                keepTab = true; // come back to Nastavení after picking
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER);
+                } catch (ActivityNotFoundException ignored) {
+                }
+            });
+        }
+
+        /** Save folder for the page: {"folder": "Download / AAPS", "picked": true, "auto": false}. */
+        @JavascriptInterface
+        public String exportInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("folder", Export.folderName(MainActivity.this));
+                o.put("picked", Export.folder(MainActivity.this) != null);
+                o.put("auto", Export.auto(MainActivity.this));
+            } catch (JSONException ignored) {
+            }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void exportAuto(boolean on) {
+            Export.setAuto(MainActivity.this, on);
+        }
+
+        @JavascriptInterface
+        public void exportDefault() {
+            Export.setFolder(MainActivity.this, null);
+        }
+
+        /** Copies all ready APKs to the save folder. Returns the count, or -1 when a folder must be picked. */
+        @JavascriptInterface
+        public int exportReady() {
+            return Export.saveAll(MainActivity.this);
+        }
+
         /** Hides the ready list and deletes the downloaded files. */
         @JavascriptInterface
         public void clearReady() {
@@ -241,6 +283,20 @@ public class MainActivity extends Activity {
     public void startActivity(Intent intent, Bundle options) {
         keepTab = true;
         super.startActivity(intent, options);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_FOLDER || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri tree = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(tree,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            Export.setFolder(this, tree);
+        } catch (SecurityException ignored) {
+        }
+        if (web != null) web.evaluateJavascript("window.showExport&&showExport()", null);
     }
 
     @Override

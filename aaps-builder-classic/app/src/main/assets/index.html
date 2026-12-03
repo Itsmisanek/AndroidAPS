@@ -137,6 +137,8 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <div id="readyCard" class="ready" hidden>
     <h2>Staženo, připraveno k instalaci</h2>
     <div id="readyList"></div>
+    <button class="alt" id="readySave">📁 Uložit do složky</button>
+    <p class="small" id="readySaveMsg"></p>
     <button class="alt" id="readyClear">Hotovo, skrýt a smazat stažené</button>
   </div>
   <h2>Poslední sestavení</h2>
@@ -176,6 +178,12 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <label class="chk"><input type="checkbox" data-gdh="gdhWear"> <span>⌚ GDH hodinky<br><span class="small">pošleš z telefonu do hodinek</span></span></label>
   <label class="chk"><input type="checkbox" data-gdh="gdh2"> <span>GDH Second<br><span class="small">druhá instalace, telefon</span></span></label>
   <label class="chk"><input type="checkbox" data-gdh="gdh2Wear"> <span>⌚ GDH Second hodinky<br><span class="small">pošleš z telefonu do hodinek</span></span></label>
+
+  <h2 class="gap">Složka pro stažené</h2>
+  <p>Ukládat do: <b id="expFolder">–</b></p>
+  <button id="expPick">📁 Vybrat složku</button>
+  <button class="alt" id="expDefault" hidden>Výchozí (Stažené soubory / AAPS Builder)</button>
+  <label class="chk"><input type="checkbox" id="expAuto"> <span>Každé stažení uložit i sem<br><span class="small">jinak jen tlačítkem „Uložit do složky“ v Přehledu</span></span></label>
 
   <h2 class="gap">Google Disk</h2>
   <label for="drive">Odkaz na složku AAPS (nepovinné)</label>
@@ -472,6 +480,20 @@ if(!(user&&token)&&!store.get("guideSeen"))openGuide();
 if(user&&token)login();
 showReady(true);
 $("buildWear").checked=store.get("buildWear")!=="0";
+// Save folder for downloaded APKs (Export.java).
+function showExport(){
+  let i=null;try{i=JSON.parse(AapsNative.exportInfo())}catch(e){}
+  if(!i)return;
+  $("expFolder").textContent=i.folder;$("expDefault").hidden=!i.picked;$("expAuto").checked=!!i.auto;
+  $("readySaveMsg").textContent="";
+}
+window.showExport=showExport;
+$("expPick").onclick=()=>{try{AapsNative.pickFolder()}catch(e){}};
+$("expDefault").onclick=()=>{try{AapsNative.exportDefault()}catch(e){}showExport()};
+$("expAuto").onchange=()=>{try{AapsNative.exportAuto($("expAuto").checked)}catch(e){}};
+$("readySave").onclick=()=>{let n=0;try{n=AapsNative.exportReady()}catch(e){n=0}
+  $("readySaveMsg").textContent=n<0?"Nejdřív vyber složku v Nastavení.":n>0?`Uloženo ${n}× do: ${$("expFolder").textContent}`:"Uložení se nepovedlo.";};
+showExport();
 // GlucoDataHandler (Gdh.java): choice in Nastavení, status and download in Přehled. Only inside the app.
 const gdhBoxes=[...document.querySelectorAll("[data-gdh]")];
 function gdhStatus(download){
