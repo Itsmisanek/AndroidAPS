@@ -96,6 +96,9 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
 #readyPop>div{width:100%;max-width:560px;background:var(--card);border:2px solid var(--go);border-radius:16px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 #readyPop h2{margin:0 0 4px}
 #driveFoundLink,#drive{overflow-wrap:anywhere}
+/* Long names (folders, links) must never make the page wider than the screen. */
+html,body{overflow-x:hidden;max-width:100%}
+p,b,span,.msg,button{overflow-wrap:anywhere}
 </style>
 </head>
 <body>

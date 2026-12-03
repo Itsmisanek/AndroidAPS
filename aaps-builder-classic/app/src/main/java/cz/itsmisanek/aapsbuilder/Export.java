@@ -4,6 +4,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -66,9 +67,25 @@ final class Export {
         Uri tree = folder(c, group);
         if (tree == null) return "Stažené soubory / " + defaultDir(group);
         String id = DocumentsContract.getTreeDocumentId(tree);
-        int colon = id.indexOf(':');
-        String path = colon >= 0 ? id.substring(colon + 1) : id;
-        return path.isEmpty() ? "hlavní složka telefonu" : path.replace("/", " / ");
+        // Phone storage: the id is "primary:Download/AAPS", so show the path.
+        if ("com.android.externalstorage.documents".equals(tree.getAuthority())) {
+            int colon = id.indexOf(':');
+            String path = colon >= 0 ? id.substring(colon + 1) : id;
+            return path.isEmpty() ? "hlavní složka telefonu" : path.replace("/", " / ");
+        }
+        // Other places (e.g. Google Disk) have unreadable ids: ask for the folder's own name.
+        String where = "Google Disk".equals(appLabel(tree)) ? "Google Disk / " : "";
+        try (Cursor cur = c.getContentResolver().query(DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            if (cur != null && cur.moveToFirst() && cur.getString(0) != null) return where + cur.getString(0);
+        } catch (RuntimeException ignored) {
+        }
+        return "vybraná složka";
+    }
+
+    private static String appLabel(Uri tree) {
+        String a = tree.getAuthority();
+        return a != null && a.startsWith("com.google.android.apps.docs") ? "Google Disk" : "";
     }
 
     /** A readable file name, e.g. "GDH-Second-hodinky-2.5.apk" or "AAPS-fullRelease-4.0.1.apk". */
