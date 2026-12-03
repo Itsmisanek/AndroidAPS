@@ -24,6 +24,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -135,6 +138,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String selfCheck() {
             return SelfUpdate.check(MainActivity.this, false).toString();
+        }
+
+        /**
+         * "Stáhnout do telefonu" in Přehled: builds the given AAPS types of this version (only those
+         * not built yet) and then downloads them like the automatic download. The answer ("ok" or
+         * "error") goes to the page's onAapsDownload(state).
+         */
+        @JavascriptInterface
+        public void aapsDownload(String tag, String variants) {
+            new Thread(() -> {
+                Settings s = Settings.load(MainActivity.this);
+                List<String> types = new ArrayList<>();
+                for (String v : variants.split(",")) if (Settings.isVariant(v) && !types.contains(v)) types.add(v);
+                boolean ok = !types.isEmpty() && !s.user.isEmpty() && !s.token.isEmpty()
+                        && UpdateCheckJob.startBuild(s, types);
+                if (ok) DownloadJob.start(MainActivity.this, tag, new HashSet<>(types));
+                String state = ok ? "ok" : "error";
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript(
+                            "window.onAapsDownload&&onAapsDownload(" + JSONObject.quote(state) + ")", null);
+                });
+            }).start();
         }
 
         /** Same check in the background; the answer goes to the page's onSelfCheck(json). */

@@ -109,6 +109,11 @@ public class UpdateCheckJob extends JobService {
         types.add(Settings.VARIANT_FULL);
         types.add(Settings.VARIANT_CLIENT);
         for (String v : s.variants) if (!types.contains(v)) types.add(v);
+        return startBuild(s, types);
+    }
+
+    /** Asks "AAPS Auto Update" to build these types of the newest version (when they are not ready yet). */
+    static boolean startBuild(Settings s, List<String> types) {
         String body = "{\"ref\":\"master\",\"inputs\":{\"variants\":\"" + String.join(",", types) + "\"}}";
         return GitHub.post("/repos/" + s.user + "/AndroidAPS/actions/workflows/aaps-auto-update.yml/dispatches",
                 s.token, body);

@@ -37,10 +37,17 @@ public class DownloadJob extends JobService {
     private static final long GIVE_UP_MS = 4L * 60 * 60 * 1000;
     private static final String PREFS = "download";
 
-    /** Starts waiting for the given version. */
+    /** Starts waiting for the given version: all types chosen in Nastavení. */
     static void start(Context context, String tag) {
-        context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear()
-                .putString("tag", tag).putLong("since", System.currentTimeMillis()).apply();
+        start(context, tag, null);
+    }
+
+    /** Starts waiting for the given version. With "only", just these of the chosen types (and their watch APKs). */
+    static void start(Context context, String tag, Set<String> only) {
+        SharedPreferences.Editor e = context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear()
+                .putString("tag", tag).putLong("since", System.currentTimeMillis());
+        if (only != null) e.putStringSet("only", only);
+        e.apply();
         schedule(context, RETRY_MS);
     }
 
@@ -88,7 +95,9 @@ public class DownloadJob extends JobService {
         Set<String> done = new HashSet<>(prefs.getStringSet("done", new HashSet<>()));
         // Phone APKs, and with "Hodinky" also the watch APK of each (e.g. "fullReleaseWear").
         List<String> wanted = new ArrayList<>();
+        Set<String> only = prefs.getStringSet("only", null);
         for (String variant : s.variants) {
+            if (only != null && !only.contains(variant)) continue;
             wanted.add(variant);
             if (s.wear) wanted.add(variant + Settings.WEAR_SUFFIX);
         }

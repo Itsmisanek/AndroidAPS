@@ -121,10 +121,21 @@ jobs:
             curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
               "https://www.googleapis.com/drive/v3/files?q=${ENC}&fields=files(id)" | jq '.files | length'
           }
+          # The app downloads the GitHub copy (artifact, kept 7 days), not the Drive file. So when the
+          # app asks for types, a type with a Drive file but no artifact is built again.
+          has_artifact() {
+            local N
+            N=$(gh api "repos/$REPO/actions/artifacts?name=aaps-${TAG}-$1&per_page=5" \
+              --jq '[.artifacts[] | select(.expired == false)] | length' 2>/dev/null)
+            [ "${N:-0}" -gt 0 ]
+          }
           VARIANTS=()
           for V in "${LIST[@]}"; do
             N=$(drive_name "$V")
-            if [ "$(exists "$N")" -gt 0 ]; then
+            if [ "$(exists "$N")" -gt 0 ] && [ -n "$WANTED" ] && ! has_artifact "$V"; then
+              echo "🆕 $N is on Google Drive, but the app needs a fresh copy: will build $V."
+              VARIANTS+=("$V")
+            elif [ "$(exists "$N")" -gt 0 ]; then
               echo "✅ $N is already on Google Drive."
             else
               echo "🆕 $N missing, will build $V."
