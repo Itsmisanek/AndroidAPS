@@ -509,6 +509,11 @@ function aapsMissing(){
     return /Debug$/.test(v)||(a.inst||{})[INST_NAME[v.replace(/Release$/,"")]]!==a.latest});
 }
 function aapsDlShow(){
+  // A download the app waits for: say so, and why it may take a while.
+  let p={};try{p=window.AapsNative&&AapsNative.aapsPending?JSON.parse(AapsNative.aapsPending()):{}}catch(e){}
+  if(p.tag&&!$("aapsDl").disabled)$("aapsDlMsg").textContent=`Čekám na hotové sestavení ${p.tag}, pak ho hned stáhnu.`
+    +(p.wifi?" Teď jsi na mobilních datech, stáhnu až na Wi-Fi (nebo v Nastavení povol mobilní data).":" Sestavení trvá asi 30 minut.");
+  else if(!p.tag&&/^Čekám na hotové/.test($("aapsDlMsg").textContent))$("aapsDlMsg").textContent="";
   const m=aapsMissing(),b=$("aapsDl");
   b.hidden=!m.length||!window.AapsNative||!AapsNative.aapsWait;
   if(m.length)b.textContent=`⬇ Stáhnout ${st.aaps.latest}: ${m.map(vName).join(", ")}`;

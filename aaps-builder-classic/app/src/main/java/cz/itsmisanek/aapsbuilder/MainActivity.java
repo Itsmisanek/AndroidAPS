@@ -162,6 +162,18 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** The waiting AAPS download for the page: {"tag": "4.0.1", "wifi": true when it waits for Wi-Fi}, or {}. */
+        @JavascriptInterface
+        public String aapsPending() {
+            JSONObject o = new JSONObject();
+            String tag = DownloadJob.pending(MainActivity.this);
+            try {
+                if (tag != null) o.put("tag", tag).put("wifi", DownloadJob.waitsForWifi(MainActivity.this));
+            } catch (JSONException ignored) {
+            }
+            return o.toString();
+        }
+
         /** Same check in the background; the answer goes to the page's onSelfCheck(json). */
         @JavascriptInterface
         public void selfCheckAsync() {
@@ -322,6 +334,15 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("window.showReady&&showReady(true)", null);
         }
         keepTab = false;
+        // A waiting AAPS download: try it now instead of waiting for the background job.
+        if (DownloadJob.pending(this) != null) {
+            new Thread(() -> {
+                DownloadJob.runNow(MainActivity.this);
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript("window.showReady&&showReady(true)", null);
+                });
+            }).start();
+        }
     }
 
     /** Every screen this app opens itself goes through here, so coming back keeps the tab. */

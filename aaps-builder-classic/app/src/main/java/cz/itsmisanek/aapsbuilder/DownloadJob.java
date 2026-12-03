@@ -9,6 +9,7 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 
 import org.json.JSONArray;
@@ -82,7 +83,28 @@ public class DownloadJob extends JobService {
         return true;
     }
 
-    private static void run(Context context) {
+    /** Version the app waits for, or null when nothing is waiting. */
+    static String pending(Context context) {
+        return context.getSharedPreferences(PREFS, MODE_PRIVATE).getString("tag", null);
+    }
+
+    /** True when downloads must wait: "Jen Wi-Fi" is set and the phone is on mobile data. */
+    static boolean waitsForWifi(Context context) {
+        if (!Settings.load(context).wifiOnly) return false;
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        return cm == null || cm.isActiveNetworkMetered();
+    }
+
+    /**
+     * Tries the waiting download now, when the app is open. The phone (e.g. Samsung battery
+     * saving) can hold back the background job for a long time. Never call it on the UI thread.
+     */
+    static void runNow(Context context) {
+        if (pending(context) == null || waitsForWifi(context)) return;
+        run(context);
+    }
+
+    private static synchronized void run(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
         String tag = prefs.getString("tag", null);
         if (tag == null) return;
