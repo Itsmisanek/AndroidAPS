@@ -312,7 +312,7 @@ async function login(){
     fill("ver",v,store.get("ver"));fillVariants(b);
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
-    $("login").hidden=true;$("nav").hidden=false;showTab(store.get("tab")||"prehled");
+    $("login").hidden=true;$("nav").hidden=false;showTab("prehled");
     pushNative();say("loginMsg","");
     gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>showFacts(r.tag_name)).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
@@ -398,6 +398,9 @@ function showReady(pop){
 }
 $("readyLater").onclick=()=>{let list=[];try{list=JSON.parse(AapsNative.readyList())}catch(e){}store.set("readyOffered",list.map(r=>r.variant+":"+r.tag).join(","));$("readyPop").hidden=true};
 window.showReady=showReady;
+// The app was brought to the front from the launcher or recent apps: always start on Přehled.
+// keep=true when the app itself opened something (Disk, installer, a link) and the user comes back.
+window.onAppShown=keep=>{if(!keep&&!$("nav").hidden){drivePickClose();showTab("prehled")}};
 $("readyClear").onclick=()=>{try{AapsNative.clearReady()}catch(e){}showReady(false)};
 function showTab(name){
   document.querySelectorAll(".tab").forEach(t=>t.hidden=t.id!=="tab-"+name);

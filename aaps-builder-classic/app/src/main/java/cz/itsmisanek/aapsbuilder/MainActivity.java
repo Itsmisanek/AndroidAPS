@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private static final Pattern DRIVE_LINK = Pattern.compile("https://drive\\.google\\.com/\\S+");
     /** Folder link shared to the app before the page was ready; the page takes it via takeDrive(). */
     private volatile String sharedDrive = "";
+    /** True when this app opened another screen itself; then onResume keeps the current tab. */
+    private boolean keepTab;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -191,7 +193,24 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // A download may have finished while the app was in the background.
-        if (web != null) web.evaluateJavascript("window.showReady&&showReady(true)", null);
+        if (web != null) {
+            web.evaluateJavascript("window.onAppShown&&onAppShown(" + keepTab + ")", null);
+            web.evaluateJavascript("window.showReady&&showReady(true)", null);
+        }
+        keepTab = false;
+    }
+
+    /** Every screen this app opens itself goes through here, so coming back keeps the tab. */
+    @Override
+    public void startActivity(Intent intent) {
+        keepTab = true;
+        super.startActivity(intent);
+    }
+
+    @Override
+    public void startActivity(Intent intent, Bundle options) {
+        keepTab = true;
+        super.startActivity(intent, options);
     }
 
     @Override
@@ -206,6 +225,7 @@ public class MainActivity extends Activity {
         String link = driveLink(intent.getStringExtra(Intent.EXTRA_TEXT));
         if (link.isEmpty()) return;
         sharedDrive = link;
+        keepTab = true; // the page switches to Nastavení for the shared folder
         if (web != null) web.evaluateJavascript("window.gotDrive&&gotDrive(" + JSONObject.quote(link) + ",true)", null);
     }
 
