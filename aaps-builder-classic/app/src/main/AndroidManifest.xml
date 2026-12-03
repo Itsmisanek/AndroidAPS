@@ -14,6 +14,11 @@
         <!-- To show the installed GlucoDataHandler versions. -->
         <package android:name="de.michelinside.glucodatahandler" />
         <package android:name="de.michelinside.glucodatahandler.second" />
+        <!-- To show which AAPS apps are on this phone and in which version. -->
+        <package android:name="info.nightscout.androidaps" />
+        <package android:name="info.nightscout.aapsclient" />
+        <package android:name="info.nightscout.aapsclient2" />
+        <package android:name="info.nightscout.aapspumpcontrol" />
     </queries>
 
     <application
