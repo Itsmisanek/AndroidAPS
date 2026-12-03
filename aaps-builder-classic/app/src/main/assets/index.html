@@ -513,8 +513,9 @@ function aapsDlShow(){
   let p={};try{p=window.AapsNative&&AapsNative.aapsPending?JSON.parse(AapsNative.aapsPending()):{}}catch(e){}
   if(p.tag&&!$("aapsDl").disabled)$("aapsDlMsg").textContent=`Čekám na hotové sestavení ${p.tag}, pak ho hned stáhnu.`
     +(p.wifi?" Teď jsi na mobilních datech, stáhnu až na Wi-Fi (nebo v Nastavení povol mobilní data).":" Sestavení trvá asi 30 minut.");
-  else if(!p.tag&&/^Čekám na hotové/.test($("aapsDlMsg").textContent))$("aapsDlMsg").textContent="";
   const m=aapsMissing(),b=$("aapsDl");
+  // Nothing waiting and nothing missing (e.g. just installed): the old message is out of date.
+  if(!p.tag&&!$("aapsDl").disabled&&(!m.length||/^Čekám na hotové|^Sestavení běží/.test($("aapsDlMsg").textContent)))$("aapsDlMsg").textContent="";
   b.hidden=!m.length||!window.AapsNative||!AapsNative.aapsWait;
   if(m.length)b.textContent=`⬇ Stáhnout ${st.aaps.latest}: ${m.map(vName).join(", ")}`;
 }
@@ -597,6 +598,8 @@ function showFacts(latest){
 showFacts("");
 // Downloaded APKs ready to install (DownloadJob). New ones pop up once, all stay listed in Přehled.
 function showReady(pop){
+  // Back from the installer or from the background: read the installed versions again.
+  if(pop)showFacts(st.aaps.latest||"");
   let list=[];try{list=window.AapsNative&&AapsNative.readyList?JSON.parse(AapsNative.readyList()):[]}catch(e){}
   st.ready=list;
   const name=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||vName(v.replace(/Wear$/,""));

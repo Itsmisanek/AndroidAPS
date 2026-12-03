@@ -9,6 +9,7 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 
@@ -168,7 +169,7 @@ public class DownloadJob extends JobService {
             String tag = p.getString(variant, "");
             if (!ApkProvider.apkFile(context, variant).isFile()) continue;
             // Already installed in this version: nothing left to do, so drop it.
-            if (Gdh.isInstalled(context, variant, tag)) {
+            if (Gdh.isInstalled(context, variant, tag) || aapsInstalled(context, variant, tag)) {
                 ApkProvider.apkFile(context, variant).delete();
                 p.edit().remove(variant).apply();
                 continue;
@@ -180,6 +181,34 @@ public class DownloadJob extends JobService {
             }
         }
         return out;
+    }
+
+    /** True when the phone APK of this AAPS type (Release only) is installed in exactly this version. */
+    @SuppressWarnings("deprecation")
+    static boolean aapsInstalled(Context context, String variant, String tag) {
+        String pkg;
+        switch (variant) {
+            case "fullRelease":
+                pkg = "info.nightscout.androidaps";
+                break;
+            case "aapsclientRelease":
+                pkg = "info.nightscout.aapsclient";
+                break;
+            case "aapsclient2Release":
+                pkg = "info.nightscout.aapsclient2";
+                break;
+            case "pumpcontrolRelease":
+                pkg = "info.nightscout.aapspumpcontrol";
+                break;
+            default:
+                return false;
+        }
+        try {
+            String v = context.getPackageManager().getPackageInfo(pkg, 0).versionName;
+            return v != null && v.split("-")[0].equals(tag);
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     /** Install intent for one ready APK, or null when it is not ready. */
