@@ -370,7 +370,20 @@ let user=store.get("user")||"",token=store.get("token")||"",branch="master",time
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=(el,text,err)=>{$(el).innerHTML=text?`<div class="msg${err?" err":""}">${esc(text)}</div>`:""};
 
+// In the app, GitHub calls go through the app itself (AapsNative.api): fetch() in the WebView
+// sometimes fails with "Failed to fetch" while the app still reaches GitHub.
+const apiWait={};let apiSeq=0;
+window.onApi=(id,json)=>{const f=apiWait[id];delete apiWait[id];if(f)f(JSON.parse(json))};
 async function gh(path,opt={}){
+  if(window.AapsNative&&AapsNative.api){
+    const id=String(++apiSeq);
+    const r=await new Promise(res=>{apiWait[id]=res;AapsNative.api(id,opt.method||"GET",path,token,opt.body||"")});
+    if(r.status===0)throw new Error("GitHub neodpovídá. Zkontroluj připojení k internetu.");
+    if(r.status===204)return null;
+    let j={};try{j=JSON.parse(r.body)}catch(e){}
+    if(r.status<200||r.status>=300){const e=new Error(j.message||("HTTP "+r.status));e.status=r.status;throw e}
+    return j;
+  }
   const r=await fetch("https://api.github.com"+path,{...opt,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28",...(opt.body?{"Content-Type":"application/json"}:{})}});
   if(r.status===204)return null;
   const j=await r.json().catch(()=>({}));

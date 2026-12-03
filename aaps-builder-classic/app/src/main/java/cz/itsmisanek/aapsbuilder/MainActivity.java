@@ -162,6 +162,18 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** GitHub call for the page, in the background; the answer goes to onApi(id, json). */
+        @JavascriptInterface
+        public void api(String id, String method, String path, String token, String body) {
+            new Thread(() -> {
+                String json = GitHub.call(method, path, token, body).toString();
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript("window.onApi&&onApi("
+                            + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")", null);
+                });
+            }).start();
+        }
+
         /** Same check in the background; the answer goes to the page's onSelfCheck(json). */
         @JavascriptInterface
         public void selfCheckAsync() {

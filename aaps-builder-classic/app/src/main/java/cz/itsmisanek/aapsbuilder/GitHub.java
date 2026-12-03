@@ -8,6 +8,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /** Very small GitHub REST client. Returns null on any error. */
 final class GitHub {
     private static final String API = "https://api.github.com";
@@ -34,6 +37,44 @@ final class GitHub {
 
     static boolean post(String path, String token, String json) {
         return request("POST", path, token, json) != null;
+    }
+
+    /**
+     * One call for the page (GET or POST): {"status": HTTP code or 0 without answer, "body": text}.
+     * The page uses this instead of fetch(), because fetch() in the WebView can fail
+     * ("Failed to fetch") while the app itself still reaches GitHub.
+     */
+    static JSONObject call(String method, String path, String token, String body) {
+        JSONObject out = new JSONObject();
+        HttpURLConnection c = null;
+        try {
+            c = open(API + path, token);
+            c.setRequestMethod(method);
+            if (body != null && !body.isEmpty()) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream out2 = c.getOutputStream()) {
+                    out2.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            String text = "";
+            if (in != null) {
+                try (InputStream i = in) {
+                    text = readAll(i);
+                }
+            }
+            out.put("status", code).put("body", text);
+        } catch (Exception e) {
+            try {
+                out.put("status", 0).put("body", "");
+            } catch (JSONException ignored) {
+            }
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        return out;
     }
 
     private static String request(String method, String path, String token, String body) {
