@@ -95,6 +95,7 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
 #readyPop{position:fixed;inset:0;z-index:20;background:rgba(10,4,16,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 #readyPop>div{width:100%;max-width:560px;background:var(--card);border:2px solid var(--go);border-radius:16px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 #readyPop h2{margin:0 0 4px}
+#driveFoundLink,#drive{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -163,15 +164,14 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
 
   <h2 class="gap">Google Disk</h2>
   <label for="drive">Odkaz na složku AAPS (nepovinné)</label>
-  <input id="drive" inputmode="url" autocapitalize="off" spellcheck="false" readonly placeholder="Výchozí: Poslední soubory na Disku">
-  <p class="small">Ťukni na pole a vyber složku. Tlačítko „Otevřít Google Disk“ pak otevře rovnou tuhle složku. Když nic nevybereš, zůstane výchozí.</p>
+  <input id="drive" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Výchozí: Poslední soubory na Disku">
+  <p class="small">Ťukni na pole a vyber složku, nebo odkaz napiš či vlož. Tlačítko „Otevřít Google Disk“ pak otevře rovnou tuhle složku. Když nic nevybereš, zůstane výchozí.</p>
   <div id="drivePick" class="ready" hidden>
     <h2>Vybrat složku</h2>
     <button id="drivePickBtn">Vybrat složku v Google Disku</button>
-    <p class="small">Otevře se Disk. Najdi složku (např. <b>AAPS</b>), u ní ťukni na <b>⋮</b> a pak <b>Sdílet</b> → <b>AAPS Builder</b>, nebo <b>Kopírovat odkaz</b> a vrať se sem.</p>
-    <div id="driveFound" hidden><p class="small">Nalezená složka:<br><b id="driveFoundLink"></b></p><button id="driveUse">Použít tuhle složku</button></div>
+    <p class="small">Otevře se Disk. Najdi složku (např. <b>AAPS</b>), u ní ťukni na <b>⋮</b> → <b>Kopírovat odkaz</b> (někdy je pod <b>Sdílet</b>) a vrať se sem. Složka se nastaví sama.</p>
+    <div id="driveFound" class="msg" hidden>Složka nastavena ✓<br><span class="small" id="driveFoundLink"></span></div>
     <button class="alt" id="driveDefault">Výchozí (Poslední soubory)</button>
-    <button class="alt" id="driveManual">Napsat odkaz ručně</button>
     <button class="alt" id="driveClose">Zavřít</button>
   </div>
 
@@ -413,22 +413,21 @@ $("logout").onclick=()=>{store.set("token",null);token="";try{window.AapsNative&
 const driveSet=()=>{const v=$("drive").value.trim();$("driveBtn").href=/^https:\/\/drive\.google\.com\//.test(v)?v:"https://drive.google.com/drive/recent";store.set("drive",v||null)};
 $("drive").value=store.get("drive")||"";$("drive").oninput=driveSet;driveSet();
 // Folder picker: tap the field, pick in Google Disk (share or copy the link), or keep the default.
-let drivePicking=false,driveFound="";
+let drivePicking=false;
 const driveFolderLink=v=>/^https:\/\/drive\.google\.com\//.test(v||"");
 const drivePickClose=()=>{drivePicking=false;$("drivePick").hidden=true};
-$("drive").onclick=()=>{if(!$("drive").readOnly)return;$("drivePick").hidden=false;$("driveFound").hidden=!driveFound};
+$("drive").onfocus=()=>{$("drivePick").hidden=false};
 $("drivePickBtn").onclick=()=>{drivePicking=true;try{AapsNative.openDrive()}catch(e){window.open("https://drive.google.com/drive/my-drive","_blank")}};
-$("driveUse").onclick=()=>{$("drive").value=driveFound;driveSet();driveFound="";$("driveFound").hidden=true;drivePickClose()};
-$("driveDefault").onclick=()=>{$("drive").value="";driveSet();drivePickClose()};
-$("driveManual").onclick=()=>{drivePickClose();$("drive").readOnly=false;$("drive").focus()};
-$("drive").onblur=()=>{$("drive").readOnly=true};
+$("driveDefault").onclick=()=>{$("drive").value="";driveSet();$("driveFound").hidden=true;drivePickClose()};
 $("driveClose").onclick=drivePickClose;
 // From the app: a shared link (always used) or a copied link (offered only while picking).
 window.gotDrive=(link,shared)=>{
   if(!driveFolderLink(link)||link===$("drive").value)return;
   if(shared){$("drive").value=link;driveSet();drivePickClose();showTab("nastaveni");return}
   if(!drivePicking)return;
-  driveFound=link;$("driveFoundLink").textContent=link;$("driveFound").hidden=false;$("drivePick").hidden=false;
+  // Picking in Disk and coming back with a copied folder link: use it straight away.
+  drivePicking=false;$("drive").value=link;driveSet();
+  $("driveFoundLink").textContent=link;$("driveFound").hidden=false;$("drivePick").hidden=false;
 };
 try{const l=window.AapsNative&&AapsNative.takeDrive&&AapsNative.takeDrive();if(l)setTimeout(()=>gotDrive(l,true),0)}catch(e){}
 $("user").value=user;$("token").value=token;
