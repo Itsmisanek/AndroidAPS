@@ -128,6 +128,12 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
     <div><span>Poslední stažená</span><b id="fDl">zatím žádná</b></div>
     <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
   </div>
+  <div id="gdhCard" class="ready" hidden>
+    <h2>GlucoDataHandler</h2>
+    <p class="small" id="gdhInfo">Načítám…</p>
+    <button class="alt" id="gdhDl">Stáhnout vybrané</button>
+    <p class="small" id="gdhMsg"></p>
+  </div>
   <div id="readyCard" class="ready" hidden>
     <h2>Staženo, připraveno k instalaci</h2>
     <div id="readyList"></div>
@@ -163,6 +169,13 @@ code{background:var(--card);padding:1px 6px;border-radius:6px}
   <label>Stahovat přes</label>
   <label class="chk"><input type="radio" name="net" id="netWifi" value="wifi"> Jen Wi-Fi</label>
   <label class="chk"><input type="radio" name="net" id="netAny" value="any"> Wi-Fi i mobilní data</label>
+
+  <h2 class="gap">GlucoDataHandler</h2>
+  <p class="small">Oficiální verze z GitHubu (pachi81). Když vyjde nová, dám vědět a vybrané stáhnu (podle volby Stahovat přes).</p>
+  <label class="chk"><input type="checkbox" data-gdh="gdh"> <span>GDH<br><span class="small">telefon</span></span></label>
+  <label class="chk"><input type="checkbox" data-gdh="gdhWear"> <span>⌚ GDH hodinky<br><span class="small">pošleš z telefonu do hodinek</span></span></label>
+  <label class="chk"><input type="checkbox" data-gdh="gdh2"> <span>GDH Second<br><span class="small">druhá instalace, telefon</span></span></label>
+  <label class="chk"><input type="checkbox" data-gdh="gdh2Wear"> <span>⌚ GDH Second hodinky<br><span class="small">pošleš z telefonu do hodinek</span></span></label>
 
   <h2 class="gap">Google Disk</h2>
   <label for="drive">Odkaz na složku AAPS (nepovinné)</label>
@@ -391,9 +404,10 @@ showFacts("");
 // Downloaded APKs ready to install (DownloadJob). New ones pop up once, all stay listed in Přehled.
 function showReady(pop){
   let list=[];try{list=window.AapsNative&&AapsNative.readyList?JSON.parse(AapsNative.readyList()):[]}catch(e){}
+  const name=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||v.replace(/Wear$/,"");
   const btns=list.map(r=>r.wear
-    ?`<button class="alt" data-share="${esc(r.variant)}">⌚ Poslat do hodinek: ${esc(r.variant.replace(/Wear$/,""))} ${esc(r.tag)}</button>`
-    :`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(r.variant)} ${esc(r.tag)}</button>`).join("");
+    ?`<button class="alt" data-share="${esc(r.variant)}">⌚ Poslat do hodinek: ${esc(name(r.variant))} ${esc(r.tag)}</button>`
+    :`<button data-install="${esc(r.variant)}">Nainstalovat ${esc(name(r.variant))} ${esc(r.tag)}</button>`).join("");
   $("readyCard").hidden=!list.length;$("readyList").innerHTML=btns;
   const key=list.map(r=>r.variant+":"+r.tag).join(",");
   if(pop&&list.length&&store.get("readyOffered")!==key&&user&&token){
@@ -458,6 +472,23 @@ if(!(user&&token)&&!store.get("guideSeen"))openGuide();
 if(user&&token)login();
 showReady(true);
 $("buildWear").checked=store.get("buildWear")!=="0";
+// GlucoDataHandler (Gdh.java): choice in Nastavení, status and download in Přehled. Only inside the app.
+const gdhBoxes=[...document.querySelectorAll("[data-gdh]")];
+function gdhStatus(download){
+  if(!window.AapsNative||!AapsNative.gdhCheck)return;
+  $("gdhCard").hidden=false;$("gdhDl").disabled=true;if(download)$("gdhMsg").textContent="Stahuji…";
+  setTimeout(()=>{let r={};try{r=JSON.parse(AapsNative.gdhCheck(!!download))}catch(e){}
+    const inst=[r.installed&&("GDH "+r.installed),r.installed2&&("GDH Second "+r.installed2)].filter(Boolean).join(", ")||"nic";
+    $("gdhInfo").innerHTML=r.tag?`Nejnovější: <b>${esc(r.tag)}</b><br>V telefonu: ${esc(inst)}`:"Nepodařilo se zjistit nejnovější verzi.";
+    const picked=gdhBoxes.some(b=>b.checked);$("gdhDl").disabled=!picked;
+    $("gdhDl").textContent=picked?"Stáhnout vybrané":"Vyber v Nastavení, co stahovat";
+    if(download)$("gdhMsg").textContent=r.waitWifi?"Čekám na Wi-Fi (Stahovat přes: Jen Wi-Fi).":r.state==="ok"?"Staženo. Instalace je níž.":"Stažení se nepovedlo. Zkus to znovu.";
+    if(download)showReady(false);
+  },50)}
+if(window.AapsNative&&AapsNative.gdhKinds){const k=(AapsNative.gdhKinds()||"").split(",");gdhBoxes.forEach(b=>b.checked=k.includes(b.dataset.gdh))}
+gdhBoxes.forEach(b=>b.onchange=()=>{try{AapsNative.gdhSave(gdhBoxes.filter(x=>x.checked).map(x=>x.dataset.gdh).join(","))}catch(e){}gdhStatus(false)});
+$("gdhDl").onclick=()=>gdhStatus(true);
+gdhStatus(false);
 }
 </script>
 </body>

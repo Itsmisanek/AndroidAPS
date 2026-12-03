@@ -70,6 +70,10 @@ public class UpdateCheckJob extends JobService {
             SelfUpdate.check(context, true); // a new version of this app itself
         } catch (RuntimeException ignored) {
         }
+        try {
+            Gdh.check(context, true, false); // a new GlucoDataHandler release
+        } catch (RuntimeException ignored) {
+        }
         String latest = fetchLatestTag();
         if (latest == null) return false;
         SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);

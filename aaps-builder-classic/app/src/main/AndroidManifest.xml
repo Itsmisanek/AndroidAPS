@@ -11,6 +11,9 @@
     <!-- To open the Google Drive app for picking a folder (Android 11+ package visibility). -->
     <queries>
         <package android:name="com.google.android.apps.docs" />
+        <!-- To show the installed GlucoDataHandler versions. -->
+        <package android:name="de.michelinside.glucodatahandler" />
+        <package android:name="de.michelinside.glucodatahandler.second" />
     </queries>
 
     <application

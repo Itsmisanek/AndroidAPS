@@ -176,6 +176,23 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** GlucoDataHandler: which APKs to download (gdh, gdh2, gdhWear, gdh2Wear, comma separated). */
+        @JavascriptInterface
+        public void gdhSave(String kinds) {
+            Gdh.saveChosen(MainActivity.this, kinds);
+        }
+
+        @JavascriptInterface
+        public String gdhKinds() {
+            return String.join(",", Gdh.chosen(MainActivity.this));
+        }
+
+        /** GlucoDataHandler: newest release and installed versions; with download=true fetches the APKs. */
+        @JavascriptInterface
+        public String gdhCheck(boolean download) {
+            return Gdh.check(MainActivity.this, false, download).toString();
+        }
+
         /** Hides the ready list and deletes the downloaded files. */
         @JavascriptInterface
         public void clearReady() {
