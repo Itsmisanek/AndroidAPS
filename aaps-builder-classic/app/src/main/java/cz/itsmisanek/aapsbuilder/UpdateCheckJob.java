@@ -7,6 +7,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.TextUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -114,7 +115,7 @@ public class UpdateCheckJob extends JobService {
 
     /** Asks "AAPS Auto Update" to build these types of the newest version (when they are not ready yet). */
     static boolean startBuild(Settings s, List<String> types) {
-        String body = "{\"ref\":\"master\",\"inputs\":{\"variants\":\"" + String.join(",", types) + "\"}}";
+        String body = "{\"ref\":\"master\",\"inputs\":{\"variants\":\"" + TextUtils.join(",", types) + "\"}}";
         return GitHub.post("/repos/" + s.user + "/AndroidAPS/actions/workflows/aaps-auto-update.yml/dispatches",
                 s.token, body);
     }

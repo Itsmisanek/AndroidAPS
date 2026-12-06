@@ -27,15 +27,20 @@ final class Notify {
         }
         NotificationManager nm = context.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(
-                CHANNEL_ID, "Nová verze AAPS", NotificationManager.IMPORTANCE_DEFAULT));
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel(
+                    CHANNEL_ID, "Nová verze AAPS", NotificationManager.IMPORTANCE_DEFAULT));
+        }
         if (tapIntent == null) {
             tapIntent = new Intent(context, MainActivity.class)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         }
         PendingIntent pi = PendingIntent.getActivity(context, id, tapIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(context, CHANNEL_ID)
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, CHANNEL_ID)
+                : new Notification.Builder(context);
+        Notification n = b
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(title)
                 .setContentText(text)

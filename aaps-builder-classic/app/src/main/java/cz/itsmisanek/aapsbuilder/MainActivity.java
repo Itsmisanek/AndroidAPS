@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.text.TextUtils;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -191,7 +192,7 @@ public class MainActivity extends Activity {
         public void selfInstall() {
             runOnUiThread(() -> {
                 if (!SelfUpdate.ready(MainActivity.this)) return;
-                if (!getPackageManager().canRequestPackageInstalls()) {
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
                     // First the user must allow this app to install apps.
                     openExternalSettings();
                     return;
@@ -215,7 +216,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 Intent install = DownloadJob.installIntent(MainActivity.this, variant);
                 if (install == null) return;
-                if (!getPackageManager().canRequestPackageInstalls()) {
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
                     // First the user must allow this app to install apps.
                     openExternalSettings();
                     return;
@@ -248,7 +249,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String gdhKinds() {
-            return String.join(",", Gdh.chosen(MainActivity.this));
+            return TextUtils.join(",", Gdh.chosen(MainActivity.this));
         }
 
         /** GlucoDataHandler: newest release and installed versions; with download=true fetches the APKs. */

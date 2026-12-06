@@ -8,7 +8,8 @@ android {
 
     defaultConfig {
         applicationId 'cz.itsmisanek.aapsbuilder.classic'
-        minSdk 26
+        // 23 = Android 6, for older (and cheap) tablets. Newer APIs are behind version checks.
+        minSdk 23
         targetSdk 35
         // CI passes the run number, so every build is a newer version that installs over the old one.
         versionCode((project.findProperty('versionCode') ?: '1') as int)
