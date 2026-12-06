@@ -543,7 +543,14 @@ function render(){
   document.querySelectorAll("#facts .instTile").forEach(e=>e.remove());
   for(const[n,v]of tickedInst()){const ok=latest&&v===latest;
     $("facts").insertAdjacentHTML("beforeend",`<div class="instTile"><span>${esc(n)} v telefonu</span><b class="${ok?"okv":""}">${esc(v)}${latest?(ok?" ✓":" ↑"):""}</b></div>`)}
-  const iv=tickedInst().map(e=>e[1]);
+  // Is AAPS up to date? Go by the AAPS apps on this phone (the ticked ones, else all of them),
+  // so every phone with the same login decides the same way. Without any, by the last download.
+  const ti=tickedInst(),iv=(ti.length?ti:Object.entries(a.inst||{})).map(e=>e[1]);
+  const current=!latest||(iv.length?iv.every(v=>v===latest):(!a.dlTag||a.dlTag===latest));
+  a.newer=!current;
+  $("fNewRow").hidden=current;if(!current)$("fNew").textContent=latest+" ↑";
+  // Up to date: no build button and no update notice.
+  $("goBuild").hidden=current;
   if(iv.length&&a.latest){const allOk=iv.every(v=>v===a.latest);const low=iv.find(v=>v!==a.latest);
     vSet("vAaps",allOk?a.latest+" ✓":low+" → "+a.latest,allOk?"okc":"up")}
   else vSet("vAaps",a.latest||"–",a.newer?"up":"");
@@ -554,7 +561,7 @@ function render(){
   // Notices: only new things.
   const al=[],nm=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||vName(v.replace(/Wear$/,""));
   if(st.self)al.push(["🔄",`Nová verze AAPS Builder ${st.self}`,`Teď máš ${st.app}.`,"Nainstalovat",'data-selfinstall']);
-  if(a.newer)al.push(["🔔",`Vyšla AAPS ${a.latest}`,`Naposledy staženo: ${a.dlTag}.`,"Sestavit",'data-gobuild']);
+  if(a.newer)al.push(["🔔",`Vyšla AAPS ${a.latest}`,(iv.length?`V telefonu máš ${iv.find(v=>v!==latest)}.`:`Naposledy staženo: ${a.dlTag}.`),"Sestavit",'data-gobuild']);
   if(st.gdh&&st.gdh.tag)for(const[k,lab,v]of[["gdh","GlucoDataHandler",st.gdh.installed],["gdh2","GDH Second",st.gdh.installed2]]){
     const c=cleanV(v);if(!c||c===st.gdh.tag)continue;
     if(st.ready.some(r=>r.variant===k&&r.tag===st.gdh.tag))continue; // already downloaded, shown below
