@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
         public void aapsWait(String tag, String variants) {
             Set<String> types = new HashSet<>();
             for (String v : variants.split(",")) if (Settings.isVariant(v)) types.add(v);
-            if (!types.isEmpty()) DownloadJob.start(MainActivity.this, tag, types);
+            if (!types.isEmpty()) DownloadJob.add(MainActivity.this, tag, types);
         }
 
         /** A file bundled in the app (e.g. aaps-auto-update.yml) as base64, or "" when missing. */

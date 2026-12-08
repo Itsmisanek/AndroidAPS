@@ -54,6 +54,24 @@ public class DownloadJob extends JobService {
         schedule(context, RETRY_MS);
     }
 
+    /**
+     * Like start(context, tag, only), but when the app already waits for this version, the new
+     * types are added to the wait (each type has its own "Stáhnout" button in Přehled).
+     */
+    static void add(Context context, String tag, Set<String> only) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+        Set<String> old = prefs.getStringSet("only", null);
+        if (!tag.equals(prefs.getString("tag", null)) || old == null) {
+            start(context, tag, only);
+            return;
+        }
+        Set<String> all = new HashSet<>(old);
+        all.addAll(only);
+        prefs.edit().putStringSet("only", all).putLong("since", System.currentTimeMillis()).commit();
+        for (String v : only) if (!DlState.running("aaps:" + v)) DlState.done(context, "aaps:" + v);
+        ensureScheduled(context);
+    }
+
     /** Makes sure the background job exists while a download waits (e.g. after the app was killed mid-way). */
     static void ensureScheduled(Context context) {
         if (pending(context) == null) return;

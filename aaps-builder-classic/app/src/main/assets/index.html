@@ -182,7 +182,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
           <div id="fNewRow" class="wide" hidden><span>K dispozici nová verze</span><b id="fNew" class="new"></b></div>
         </div>
         <div id="readyAaps"></div>
-        <button id="aapsDl" hidden></button>
+        <div id="aapsDlBtns"></div>
         <p class="small" id="aapsDlMsg"></p>
         <button id="goBuild">▶ Sestavit</button>
         <h3>Poslední sestavení</h3>
@@ -577,10 +577,10 @@ const autoGet=()=>({autoBuild:$("autoBuild").checked,dl:[...document.querySelect
 // Přehled shows under each app what is ticked in Nastavení to download.
 function showPicked(){
   const a=autoGet(),none="Stahování: nic nevybráno (Nastavení)";
-  $("stAaps").textContent=a.dl.length?"Stahuji: "+a.dl.map(vName).join(", ")+(a.wear?" + ⌚ hodinky":""):none;
+  $("stAaps").textContent=a.dl.length?"Ke stažení: "+a.dl.map(vName).join(", ")+(a.wear?" + ⌚ hodinky":""):none;
   for(const[k,id]of[["gdh","stGdh"],["gdh2","stGdh2"]]){
     const on=w=>!!document.querySelector(`[data-gdh="${k+w}"]:checked`),t=[on("")&&"telefon",on("Wear")&&"⌚ hodinky"].filter(Boolean);
-    $(id).textContent=t.length?"Stahuji: "+t.join(" + "):none}
+    $(id).textContent=t.length?"Ke stažení: "+t.join(" + "):none}
   try{render()}catch(e){}
 }
 function pushNative(){const a=autoGet();showPicked();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.concat(a.wear?["wear"]:[]).join(","),a.wifiOnly)}catch(e){}}
@@ -605,32 +605,36 @@ function aapsMissing(){
     if(st.ready.some(r=>r.variant===v&&r.tag===a.latest))return false;
     return /Debug$/.test(v)||(a.inst||{})[INST_NAME[v.replace(/Release$/,"")]]!==a.latest});
 }
+let aapsBusy=false;
 function aapsDlShow(){
   // A download the app waits for: say so, and why it may take a while.
   let p={};try{p=window.AapsNative&&AapsNative.aapsPending?JSON.parse(AapsNative.aapsPending()):{}}catch(e){}
   const dlA=(st.dl||[]).some(d=>/^aaps:/.test(d.key));
-  if(p.tag&&dlA&&!$("aapsDl").disabled)$("aapsDlMsg").textContent="Stav stahování je nahoře v Přehledu.";
-  else if(p.tag&&!$("aapsDl").disabled)$("aapsDlMsg").textContent=`Čekám na hotové sestavení ${p.tag}, pak ho hned stáhnu.`
+  if(p.tag&&dlA&&!aapsBusy)$("aapsDlMsg").textContent="Stav stahování je nahoře v Přehledu.";
+  else if(p.tag&&!aapsBusy)$("aapsDlMsg").textContent=`Čekám na hotové sestavení ${p.tag}, pak ho hned stáhnu.`
     +(p.wifi?" Teď jsi na mobilních datech, stáhnu až na Wi-Fi (nebo v Nastavení povol mobilní data).":" Sestavení trvá asi 30 minut.");
-  const m=aapsMissing(),b=$("aapsDl");
+  const m=aapsMissing(),box=$("aapsDlBtns");
   // Nothing waiting and nothing missing (e.g. just installed): the old message is out of date.
-  if(!p.tag&&!$("aapsDl").disabled&&(!m.length||/^Čekám na hotové|^Sestavení běží|^Stav stahování/.test($("aapsDlMsg").textContent)))$("aapsDlMsg").textContent="";
-  b.hidden=!m.length||!window.AapsNative||!AapsNative.aapsWait;
-  if(m.length)b.textContent=`⬇ Stáhnout ${st.aaps.latest}: ${m.map(vName).join(", ")}`;
+  if(!p.tag&&!aapsBusy&&(!m.length||/^Čekám na hotové|^Sestavení běží|^Stav stahování/.test($("aapsDlMsg").textContent)))$("aapsDlMsg").textContent="";
+  // One button for each type, so each one can be downloaded on its own.
+  const can=m.length&&window.AapsNative&&AapsNative.aapsWait;
+  const html=can?m.map(v=>`<button data-aapsdl="${esc(v)}"${aapsBusy?" disabled":""}>⬇ Stáhnout ${esc(vName(v))} ${esc(st.aaps.latest)}</button>`).join(""):"";
+  if(box.innerHTML!==html){box.innerHTML=html;
+    box.querySelectorAll("[data-aapsdl]").forEach(b=>b.onclick=()=>aapsDlStart(b.dataset.aapsdl))}
 }
-// Starts "AAPS Auto Update" for the missing types (it skips what is already built), then the app
+// Starts "AAPS Auto Update" for one type (it skips what is already built), then the app
 // waits for the result and downloads it.
-$("aapsDl").onclick=async()=>{const m=aapsMissing();if(!m.length)return;
-  $("aapsDl").disabled=true;$("aapsDlMsg").textContent="Spouštím sestavení…";
+async function aapsDlStart(v){if(aapsBusy)return;
+  aapsBusy=true;aapsDlShow();$("aapsDlMsg").textContent=`Spouštím sestavení: ${vName(v)}…`;
   try{
-    await gh(`/repos/${user}/${REPO}/actions/workflows/aaps-auto-update.yml/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{variants:m.join(",")}})});
-    AapsNative.aapsWait(st.aaps.latest,m.join(","));
-    $("aapsDlMsg").textContent="Sestavení běží (asi 30 minut). Pak se samo stáhne"+(autoGet().wifiOnly?" přes Wi-Fi":"")+" a přijde upozornění k instalaci.";
+    await gh(`/repos/${user}/${REPO}/actions/workflows/aaps-auto-update.yml/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:{variants:v}})});
+    AapsNative.aapsWait(st.aaps.latest,v);
+    $("aapsDlMsg").textContent=`Sestavení ${vName(v)} běží (asi 30 minut). Pak se samo stáhne`+(autoGet().wifiOnly?" přes Wi-Fi":"")+" a přijde upozornění k instalaci.";
     setTimeout(()=>{try{loadRuns()}catch(e){}},4000);
   }catch(e){
     $("aapsDlMsg").textContent=(e.status===403?"Klíč nemá právo spouštět. V nastavení klíče dej Actions: Read and write. ":"")
       +"GitHub: "+e.message+(e.status?" (kód "+e.status+")":"");
-  }finally{$("aapsDl").disabled=false}};
+  }finally{aapsBusy=false;aapsDlShow()}}
 // AAPS apps on this phone that are ticked in Nastavení → Stáhnout (the child's phone cannot be seen from here).
 function tickedInst(){
   const names=new Set(autoGet().dl.map(v=>INST_NAME[v.replace(/(Release|Debug)$/,"")]));
