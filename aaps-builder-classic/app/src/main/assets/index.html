@@ -29,6 +29,14 @@ header p{margin:0;color:var(--lime)}
 #alerts .alert{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;background:#2e2414;border:1.5px solid var(--go);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 #alerts .alert .i{font-size:24px}#alerts .alert b{display:block}#alerts .alert span{color:var(--mute);font-size:14px}
 #alerts .alert button{grid-column:1/-1;margin-top:6px;min-height:46px}
+#dlBox .alert{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;background:#2e2414;border:1.5px solid var(--go);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+#dlBox .alert.bad{background:#3a1520;border-color:var(--coral)}
+#dlBox .alert .i{font-size:24px}#dlBox .alert b{display:block}#dlBox .alert span{color:var(--mute);font-size:14px;display:block}
+#dlBox .alert .btns{grid-column:1/-1;display:grid;grid-template-columns:2fr 1fr;gap:8px}
+#dlBox .alert button{margin-top:6px;min-height:46px}
+#dlBox .bar{grid-column:1/-1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+#dlBox .bar i{display:block;height:100%;background:var(--go);transition:width .5s}
+#dlBox details{grid-column:1/-1;font-size:12px;color:var(--mute);white-space:pre-wrap;word-break:break-all}
 .apps{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 button.app{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;justify-items:start;text-align:left;width:100%;min-height:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font:inherit}
 button.app.on{border-color:var(--go);border-radius:14px 14px 0 0}
@@ -155,6 +163,8 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
 
 <!-- Tab 1: overview -->
 <section class="tab" id="tab-prehled" hidden>
+  <!-- Downloads now running, interrupted (app closed half way) or failed. -->
+  <div id="dlBox"></div>
   <!-- Only when something is new: a new version, or a download ready to install. -->
   <div id="alerts" hidden>
     <h2>Upozornění</h2>
@@ -598,11 +608,13 @@ function aapsMissing(){
 function aapsDlShow(){
   // A download the app waits for: say so, and why it may take a while.
   let p={};try{p=window.AapsNative&&AapsNative.aapsPending?JSON.parse(AapsNative.aapsPending()):{}}catch(e){}
-  if(p.tag&&!$("aapsDl").disabled)$("aapsDlMsg").textContent=`Čekám na hotové sestavení ${p.tag}, pak ho hned stáhnu.`
+  const dlA=(st.dl||[]).some(d=>/^aaps:/.test(d.key));
+  if(p.tag&&dlA&&!$("aapsDl").disabled)$("aapsDlMsg").textContent="Stav stahování je nahoře v Přehledu.";
+  else if(p.tag&&!$("aapsDl").disabled)$("aapsDlMsg").textContent=`Čekám na hotové sestavení ${p.tag}, pak ho hned stáhnu.`
     +(p.wifi?" Teď jsi na mobilních datech, stáhnu až na Wi-Fi (nebo v Nastavení povol mobilní data).":" Sestavení trvá asi 30 minut.");
   const m=aapsMissing(),b=$("aapsDl");
   // Nothing waiting and nothing missing (e.g. just installed): the old message is out of date.
-  if(!p.tag&&!$("aapsDl").disabled&&(!m.length||/^Čekám na hotové|^Sestavení běží/.test($("aapsDlMsg").textContent)))$("aapsDlMsg").textContent="";
+  if(!p.tag&&!$("aapsDl").disabled&&(!m.length||/^Čekám na hotové|^Sestavení běží|^Stav stahování/.test($("aapsDlMsg").textContent)))$("aapsDlMsg").textContent="";
   b.hidden=!m.length||!window.AapsNative||!AapsNative.aapsWait;
   if(m.length)b.textContent=`⬇ Stáhnout ${st.aaps.latest}: ${m.map(vName).join(", ")}`;
 }
@@ -753,8 +765,43 @@ function showReady(pop){
     $("readyPopList").innerHTML=btns;$("readyPop").hidden=false;
   }
   if(!list.length)$("readyPop").hidden=true;
-  render();
+  render();dlShow();
 }
+// Downloads (DlState.java): running with progress, interrupted by closing the app, failed.
+// A file that did not download completely is never offered for install.
+let dlLast="",dlPoll=0;
+function dlShow(){
+  let l=[];try{l=window.AapsNative&&AapsNative.downloads?JSON.parse(AapsNative.downloads()):[]}catch(e){}
+  const before=JSON.stringify((st.dl||[]).map(d=>d.key+d.state));st.dl=l;
+  let p={};try{p=window.AapsNative&&AapsNative.aapsPending?JSON.parse(AapsNative.aapsPending()):{}}catch(e){}
+  const mb=b=>(b/1048576).toFixed(b<10485760?1:0);
+  const card=d=>{
+    const aaps=/^aaps:/.test(d.key),auto=aaps&&p.tag&&!p.wifi;
+    const btns=(again)=>`<div class="btns"><button data-dlretry="${esc(d.key)}">${again}</button><button class="alt" data-dlhide="${esc(d.key)}">Skrýt</button></div>`;
+    if(d.state==="crash")return`<div class="alert bad"><div class="i">💥</div><div><b>Aplikace minule spadla</b><span>${esc((d.why||"").split("\n")[0])}</span></div><details><summary>Podrobnosti (pro opravu)</summary>${esc(d.why||"")}</details><div class="btns"><button data-dlhide="crash">OK</button></div></div>`;
+    if(d.state==="running"){const pc=d.total>0?Math.min(99,Math.floor(100*d.done/d.total)):0;
+      return`<div class="alert"><div class="i">⬇</div><div><b>Stahuji ${esc(d.label)}</b><span>${d.total>0?pc+" % · "+mb(d.done)+" z "+mb(d.total)+" MB":mb(d.done)+" MB"} · nech aplikaci otevřenou, dokud se nestáhne.</span></div><div class="bar"><i style="width:${d.total>0?pc:5}%"></i></div></div>`}
+    const t=d.state==="interrupted"?"Stahování nedokončeno":"Stahování se nepovedlo";
+    const sub=(d.state==="interrupted"?"Aplikace se zavřela uprostřed stahování. Soubor není celý, nic se neinstaluje.":"Důvod: "+(d.why||"neznámý")+". Soubor není celý, nic se neinstaluje.")
+      +(auto?" Zkouším to znovu sám.":aaps&&p.tag&&p.wifi?" Zkusím znovu, až budeš na Wi-Fi.":"");
+    return`<div class="alert bad"><div class="i">⚠️</div><div><b>${t}: ${esc(d.label)}</b><span>${esc(sub)}</span></div>${btns(auto?"Zkusit hned":"Stáhnout znovu")}</div>`;
+  };
+  const html=l.map(card).join("");
+  if(html!==dlLast){dlLast=html;$("dlBox").innerHTML=html;
+    document.querySelectorAll("[data-dlhide]").forEach(b=>b.onclick=()=>{try{b.dataset.dlhide==="crash"?AapsNative.clearCrash():AapsNative.dlForget(b.dataset.dlhide)}catch(e){}dlShow()});
+    document.querySelectorAll("[data-dlretry]").forEach(b=>b.onclick=()=>{const k=b.dataset.dlretry;b.disabled=true;b.textContent="Spouštím…";
+      if(/^aaps:/.test(k)){try{AapsNative.aapsRetry()}catch(e){}}
+      else if(/^gdh:/.test(k))gdhStatus(true);
+      else if(k==="self"){selfAsked=0;selfAsk()}
+      setTimeout(dlShow,400)});
+  }
+  // A download ended (or started): the rest of Přehled may change too.
+  if(before!==JSON.stringify(l.map(d=>d.key+d.state)))render();
+  // While the app is open and an AAPS download waits, look for the finished build every minute
+  // (the phone may hold back the background job for a long time).
+  if(p.tag&&!p.wifi&&!l.some(d=>d.state==="running")&&Date.now()-dlPoll>60000){dlPoll=Date.now();try{AapsNative.aapsRetry()}catch(e){}}
+}
+setInterval(()=>{if(!document.hidden&&!$("tab-prehled").hidden)dlShow()},1500);
 $("readyLater").onclick=()=>{let list=[];try{list=JSON.parse(AapsNative.readyList())}catch(e){}store.set("readyOffered",list.map(r=>r.variant+":"+r.tag).join(","));$("readyPop").hidden=true};
 window.showReady=showReady;
 // The app was brought to the front from the launcher or recent apps: always start on Přehled.
@@ -855,7 +902,7 @@ function gdhStatus(download){
   if(!window.AapsNative||!AapsNative.gdhCheck)return;
   const msg=t=>document.querySelectorAll(".gdhMsg").forEach(e=>e.textContent=t);
   $("gdhCard").hidden=false;$("gdh2Card").hidden=false;if(download)msg("Stahuji…");
-  setTimeout(()=>{let r={};try{r=JSON.parse(AapsNative.gdhCheck(!!download))}catch(e){}
+  const show=r=>{
     st.gdh=r;
     for(const[k,id,v]of[["gdh","gdhFacts",r.installed],["gdh2","gdh2Facts",r.installed2]]){
       const c=cleanV(v),ok=c&&r.tag&&c===r.tag;
@@ -867,7 +914,13 @@ function gdhStatus(download){
     if(download)msg(r.waitWifi?"Čekám na Wi-Fi (Stahovat přes: Jen Wi-Fi).":r.state==="ok"?"Staženo.":"Stažení se nepovedlo. Zkus to znovu.");
     else msg(gdhBoxes.some(b=>b.checked)?"":"Co stahovat (telefon, hodinky), vybereš v Nastavení.");
     if(download)showReady(false);else render();
-  },50)}
+    dlShow();
+  };
+  // In the background when the app can, so the download progress shows meanwhile.
+  if(AapsNative.gdhCheckAsync){gdhWait.push(show);AapsNative.gdhCheckAsync(!!download);if(download)setTimeout(dlShow,300);return}
+  setTimeout(()=>{let r={};try{r=JSON.parse(AapsNative.gdhCheck(!!download))}catch(e){}show(r)},50)}
+const gdhWait=[];
+window.onGdh=j=>{let r={};try{r=JSON.parse(j)}catch(e){}const f=gdhWait.shift();if(f)f(r)};
 if(window.AapsNative&&AapsNative.gdhKinds){const k=(AapsNative.gdhKinds()||"").split(",");gdhBoxes.forEach(b=>b.checked=k.includes(b.dataset.gdh))}
 showPicked();
 gdhBoxes.forEach(b=>b.onchange=()=>{try{AapsNative.gdhSave(gdhBoxes.filter(x=>x.checked).map(x=>x.dataset.gdh).join(","))}catch(e){}showPicked();gdhStatus(false)});

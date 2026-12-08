@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DlState.installCrashLog(this);
         getWindow().setStatusBarColor(Color.parseColor("#1b1e23"));
         getWindow().setNavigationBarColor(Color.parseColor("#1b1e23"));
         web = new WebView(this);
@@ -218,6 +219,35 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** What the downloads are doing (running with progress, interrupted, failed), see DlState.list. */
+        @JavascriptInterface
+        public String downloads() {
+            return DlState.list(MainActivity.this).toString();
+        }
+
+        /** "Zkusit znovu": AAPS downloads again in the background, then the page redraws. */
+        @JavascriptInterface
+        public void aapsRetry() {
+            new Thread(() -> {
+                DownloadJob.retry(MainActivity.this);
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript("window.showReady&&showReady(true)", null);
+                });
+            }).start();
+        }
+
+        /** Hides a failed or interrupted download in Přehled ("Skrýt"). */
+        @JavascriptInterface
+        public void dlForget(String key) {
+            if (!DlState.running(key)) DlState.done(MainActivity.this, key);
+        }
+
+        /** Hides the note that the app fell down. */
+        @JavascriptInterface
+        public void clearCrash() {
+            DlState.clearCrash(MainActivity.this);
+        }
+
         /** Downloaded AAPS APKs that wait for install, as JSON (see DownloadJob.readyList). */
         @JavascriptInterface
         public String readyList() {
@@ -270,6 +300,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String gdhCheck(boolean download) {
             return Gdh.check(MainActivity.this, false, download).toString();
+        }
+
+        /** Same in the background, so the page can show the progress; the answer goes to onGdh(json). */
+        @JavascriptInterface
+        public void gdhCheckAsync(boolean download) {
+            new Thread(() -> {
+                String json;
+                try {
+                    json = Gdh.check(MainActivity.this, false, download).toString();
+                } catch (Throwable t) {
+                    json = "{\"state\":\"error\"}";
+                }
+                final String out = json;
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript("window.onGdh&&onGdh(" + JSONObject.quote(out) + ")", null);
+                });
+            }).start();
         }
 
         /** Opens the system folder picker; the answer comes in onActivityResult. */

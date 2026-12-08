@@ -56,11 +56,25 @@ final class SelfUpdate {
             SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             if (code <= own) {
                 apk.delete();
+                DlState.done(c, "self");
                 return put(out, "none", own);
             }
             if (!(prefs.getLong("ready", 0) == code && valid(c, apk, code))) {
                 String url = findArtifact(s, run.getLong("id"));
-                if (url == null || !download(c, url, s.token, apk, code)) return put(out, "error", code);
+                if (url == null) return put(out, "error", code);
+                DlState.begin(c, "self", "AAPS Builder " + version(code), version(code));
+                boolean ok;
+                try {
+                    ok = download(c, url, s.token, apk, code);
+                } catch (Exception ex) {
+                    DlState.fail(c, "self", DlState.why(ex));
+                    return put(out, "error", code);
+                }
+                if (!ok) {
+                    DlState.fail(c, "self", "stažený soubor není platné APK");
+                    return put(out, "error", code);
+                }
+                DlState.done(c, "self");
                 prefs.edit().putLong("ready", code).apply();
             }
             if (notify && prefs.getLong("notified", 0) != code) {
@@ -127,9 +141,11 @@ final class SelfUpdate {
 
     private static boolean download(Context c, String url, String token, File apk, long code) throws Exception {
         File tmp = new File(c.getFilesDir(), "selfupdate.tmp");
+        tmp.delete();
         HttpURLConnection conn = GitHub.openDownload(url, token);
         boolean found = false;
-        try (InputStream in = conn.getInputStream(); ZipInputStream zip = new ZipInputStream(in)) {
+        try (InputStream in = DlState.count("self", conn.getInputStream(), conn.getContentLengthLong());
+             ZipInputStream zip = new ZipInputStream(in)) {
             ZipEntry e;
             while ((e = zip.getNextEntry()) != null) {
                 if (e.isDirectory() || !e.getName().endsWith(".apk")) continue;

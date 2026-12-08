@@ -103,10 +103,22 @@ final class Gdh {
                     n++;
                     continue;
                 }
-                if (download(c, a.getString("browser_download_url"), k)) {
+                String key = "gdh:" + k;
+                DlState.begin(c, key, label(k) + " " + tag, tag);
+                boolean ok;
+                try {
+                    ok = download(c, a.getString("browser_download_url"), k, key, a.optLong("size"));
+                } catch (Exception ex) {
+                    DlState.fail(c, key, DlState.why(ex));
+                    continue;
+                }
+                if (ok) {
                     ready.edit().putString(k, tag).apply();
+                    DlState.done(c, key);
                     Export.afterDownload(c, k, tag);
                     n++;
+                } else {
+                    DlState.fail(c, key, "stažený soubor není platné APK");
                 }
             }
             out.put("downloaded", n);
@@ -147,10 +159,18 @@ final class Gdh {
         }
     }
 
-    private static boolean download(Context c, String url, String kind) throws Exception {
+    /** Name for the download list, e.g. "GDH Second ⌚ hodinky". */
+    static String label(String kind) {
+        String name = kind.startsWith("gdh2") ? "GDH Second" : "GlucoDataHandler";
+        return kind.endsWith("Wear") ? name + " ⌚ hodinky" : name;
+    }
+
+    private static boolean download(Context c, String url, String kind, String key, long size) throws Exception {
         File tmp = new File(c.getFilesDir(), "gdh-" + kind + ".tmp");
+        tmp.delete();
         HttpURLConnection conn = GitHub.openDownload(url, "");
-        try (InputStream in = conn.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
+        long total = conn.getContentLengthLong() > 0 ? conn.getContentLengthLong() : size;
+        try (InputStream in = DlState.count(key, conn.getInputStream(), total); OutputStream out = new FileOutputStream(tmp)) {
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);

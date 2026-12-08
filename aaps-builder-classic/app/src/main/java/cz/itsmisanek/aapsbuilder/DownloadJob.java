@@ -49,8 +49,16 @@ public class DownloadJob extends JobService {
         SharedPreferences.Editor e = context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear()
                 .putString("tag", tag).putLong("since", System.currentTimeMillis());
         if (only != null) e.putStringSet("only", only);
-        e.apply();
+        e.commit();
+        DlState.forget(context, "aaps:");
         schedule(context, RETRY_MS);
+    }
+
+    /** Makes sure the background job exists while a download waits (e.g. after the app was killed mid-way). */
+    static void ensureScheduled(Context context) {
+        if (pending(context) == null) return;
+        JobScheduler js = context.getSystemService(JobScheduler.class);
+        if (js != null && js.getPendingJob(JOB_ID) == null) schedule(context, RETRY_MS);
     }
 
     private static void schedule(Context context, long delayMs) {
@@ -69,10 +77,11 @@ public class DownloadJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
+        DlState.installCrashLog(this);
         new Thread(() -> {
             try {
                 run(getApplicationContext());
-            } catch (RuntimeException ignored) {
+            } catch (Throwable ignored) {
             }
             jobFinished(params, false);
         }).start();
@@ -101,8 +110,36 @@ public class DownloadJob extends JobService {
      * saving) can hold back the background job for a long time. Never call it on the UI thread.
      */
     static void runNow(Context context) {
-        if (pending(context) == null || waitsForWifi(context)) return;
-        run(context);
+        try {
+            ensureScheduled(context);
+            if (pending(context) == null || waitsForWifi(context)) return;
+            run(context);
+        } catch (Throwable ignored) {
+            // never let a download take the app down
+        }
+    }
+
+    /**
+     * "Zkusit znovu" in Přehled: downloads the interrupted or failed AAPS types again. When the app
+     * no longer waits for them (it gave up), waiting starts again for those types. Not on the UI thread.
+     */
+    static void retry(Context context) {
+        if (pending(context) == null) {
+            String tag = null;
+            Set<String> only = new HashSet<>();
+            JSONArray l = DlState.list(context);
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject o = l.optJSONObject(i);
+                if (o == null || !o.optString("key").startsWith("aaps:") || "running".equals(o.optString("state"))) continue;
+                String v = o.optString("key").substring(5);
+                if (v.endsWith(Settings.WEAR_SUFFIX)) v = v.substring(0, v.length() - Settings.WEAR_SUFFIX.length());
+                if (Settings.isVariant(v)) only.add(v);
+                if (tag == null && !o.optString("tag").isEmpty()) tag = o.optString("tag");
+            }
+            if (tag == null || only.isEmpty()) return;
+            start(context, tag, only);
+        }
+        runNow(context);
     }
 
     private static synchronized void run(Context context) {
@@ -130,9 +167,22 @@ public class DownloadJob extends JobService {
             String artifact = watch
                     ? "aaps-" + tag + "-" + variant.substring(0, variant.length() - Settings.WEAR_SUFFIX.length()) + "-wear"
                     : "aaps-" + tag + "-" + variant;
+            String key = "aaps:" + variant;
+            JSONObject art;
             try {
-                String url = findArtifact(s, artifact);
-                if (url != null && download(context, url, s.token, variant)) {
+                art = findArtifact(s, artifact);
+            } catch (Exception ex) {
+                continue; // GitHub not reachable: try again later
+            }
+            if (art == null) continue; // not built yet
+            DlState.begin(context, key, "AAPS " + tag + " – " + Settings.label(watch
+                    ? variant.substring(0, variant.length() - Settings.WEAR_SUFFIX.length()) : variant)
+                    + (watch ? " ⌚ hodinky" : ""), tag);
+            try {
+                if (!download(context, art.getString("archive_download_url"), s.token, variant, key,
+                        art.optLong("size_in_bytes"))) {
+                    DlState.fail(context, key, "stažený soubor není platné APK");
+                } else {
                     done.add(variant);
                     if (!watch) context.getSharedPreferences("info", MODE_PRIVATE).edit()
                             .putString("last_dl", tag + " (" + Settings.label(variant) + ")")
@@ -140,17 +190,28 @@ public class DownloadJob extends JobService {
                             .apply();
                     prefs.edit().putStringSet("done", done).apply();
                     context.getSharedPreferences(READY, MODE_PRIVATE).edit().putString(variant, tag).apply();
+                    DlState.done(context, key);
                     Export.afterDownload(context, variant, tag);
                     notifyReady(context, tag);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
                 // try again later
+                DlState.fail(context, key, DlState.why(ex));
             }
         }
         if (done.containsAll(wanted)) {
             prefs.edit().clear().apply();
+            DlState.forget(context, "aaps:");
         } else if (System.currentTimeMillis() - prefs.getLong("since", 0) > GIVE_UP_MS) {
             prefs.edit().clear().apply();
+            for (String variant : wanted) {
+                if (done.contains(variant)) continue;
+                String key = "aaps:" + variant;
+                if (!DlState.has(context, key)) DlState.begin(context, key, "AAPS " + tag + " – " + Settings.label(
+                        variant.endsWith(Settings.WEAR_SUFFIX) ? variant.substring(0, variant.length() - Settings.WEAR_SUFFIX.length()) : variant)
+                        + (variant.endsWith(Settings.WEAR_SUFFIX) ? " ⌚ hodinky" : ""), tag);
+                DlState.fail(context, key, "za 4 hodiny se nenašlo hotové sestavení");
+            }
             Notify.show(context, Notify.ID_READY, "AAPS " + tag + " se nepodařilo stáhnout",
                     "Podívej se do aplikace, jestli sestavení proběhlo. Hotové APK najdeš i na Google Disku.", null);
         } else {
@@ -254,23 +315,27 @@ public class DownloadJob extends JobService {
         }
     }
 
-    private static String findArtifact(Settings s, String name) throws Exception {
+    /** The newest not expired artifact with this name ({"archive_download_url", "size_in_bytes", ...}), or null. */
+    private static JSONObject findArtifact(Settings s, String name) throws Exception {
         String json = GitHub.get("/repos/" + s.user + "/AndroidAPS/actions/artifacts?per_page=5&name=" + name, s.token);
         if (json == null) return null;
         JSONArray list = new JSONObject(json).optJSONArray("artifacts");
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject a = list.getJSONObject(i);
-            if (!a.optBoolean("expired")) return a.getString("archive_download_url");
+            if (!a.optBoolean("expired")) return a;
         }
         return null;
     }
 
     /** Downloads the artifact zip and keeps the first .apk inside it. */
-    private static boolean download(Context context, String url, String token, String variant) throws Exception {
+    private static boolean download(Context context, String url, String token, String variant, String key, long size)
+            throws Exception {
         File tmp = new File(context.getFilesDir(), "download-" + variant + ".tmp");
+        tmp.delete();
         HttpURLConnection c = GitHub.openDownload(url, token);
         boolean found = false;
-        try (InputStream in = c.getInputStream(); ZipInputStream zip = new ZipInputStream(in)) {
+        long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : size;
+        try (InputStream in = DlState.count(key, c.getInputStream(), total); ZipInputStream zip = new ZipInputStream(in)) {
             ZipEntry e;
             while ((e = zip.getNextEntry()) != null) {
                 if (e.isDirectory() || !e.getName().endsWith(".apk")) continue;
@@ -285,6 +350,11 @@ public class DownloadJob extends JobService {
         } finally {
             c.disconnect();
         }
-        return found && tmp.renameTo(ApkProvider.apkFile(context, variant));
+        // Only a complete, readable APK counts as downloaded (a cut off file must never look ready).
+        if (!found || context.getPackageManager().getPackageArchiveInfo(tmp.getPath(), 0) == null) {
+            tmp.delete();
+            return false;
+        }
+        return tmp.renameTo(ApkProvider.apkFile(context, variant));
     }
 }
