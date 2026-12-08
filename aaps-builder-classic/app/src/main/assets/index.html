@@ -405,7 +405,7 @@ function parseOptions(yml,key){
   }
   return{def,opts};
 }
-const fill=(sel,o,saved)=>{$(sel).innerHTML=o.opts.map(v=>`<option>${esc(v)}</option>`).join("");$(sel).value=o.opts.includes(saved)?saved:(o.def||o.opts[0])};
+const fill=(sel,o,saved)=>{$(sel).innerHTML=o.opts.map(v=>`<option value="${esc(v)}">${esc(v==="latest"?"nejnovější":v)}</option>`).join("");$(sel).value=o.opts.includes(saved)?saved:(o.def||o.opts[0])};
 
 async function login(){
   user=$("user").value.trim().replace(/^@/,"");token=$("token").value.trim();
@@ -419,7 +419,8 @@ async function login(){
     // Older AAPS CI has no "wear" input (it always builds the watch APK); GitHub refuses unknown inputs.
     hasWearInput=/^\s+wear:\s*$/m.test(yml);
     if(!v||!b||!v.opts.length)throw new Error("V AAPS CI jsem nenašel seznam verzí.");
-    fill("ver",v,store.get("ver"));fillVariants(b);
+    // Version is not remembered: always start on the newest release ("latest").
+    fill("ver",v,null);labelLatest();fillVariants(b);
     store.set("user",user);store.set("token",token);
     $("whoName").textContent=user;
     $("login").hidden=true;$("nav").hidden=false;showTab("prehled");
@@ -447,7 +448,7 @@ async function run(){
   $("runBtn").disabled=true;say("runMsg","Spouštím…");
   const vs=pickedVariants();
   if(!vs.length){say("runMsg","Zaškrtni aspoň jeden typ.",1);$("runBtn").disabled=false;return}
-  store.set("ver",$("ver").value);store.set("variants",JSON.stringify(vs));store.set("buildWear",$("buildWear").checked?"1":"0");
+  store.set("variants",JSON.stringify(vs));store.set("buildWear",$("buildWear").checked?"1":"0");
   try{
     // One run per type. GitHub runs them side by side.
     for(const v of vs)await gh(`/repos/${user}/${REPO}/actions/workflows/${WF}/dispatches`,{method:"POST",body:JSON.stringify({ref:branch,inputs:Object.assign({tagName:$("ver").value,buildVariant:v},hasWearInput?{wear:String($("buildWear").checked)}:{})})});
@@ -588,13 +589,19 @@ document.querySelectorAll("button.app").forEach(b=>b.onclick=()=>{
   if(open){b.classList.add("on");$("d-"+b.dataset.app).hidden=false}
 });
 $("goBuild").onclick=()=>showTab("sestavit");
+// Shows which release "latest" means, e.g. "nejnovější (4.0.1)".
+function labelLatest(tag){
+  if(tag)labelLatest.tag=tag;
+  const o=document.querySelector('#ver option[value="latest"]');
+  if(o)o.textContent="nejnovější"+(labelLatest.tag?" ("+labelLatest.tag+")":"");
+}
 function showFacts(latest){
   let i=null;try{i=window.AapsNative&&JSON.parse(AapsNative.info())}catch(e){}
   if(!i&&!latest)return;
   $("facts").hidden=false;i=i||{};
   latest=latest||i.lastSeen||"";
   if(i.app)$("fApp").textContent=i.app;
-  if(latest)$("fLatest").textContent=latest;
+  if(latest){$("fLatest").textContent=latest;labelLatest(latest)}
   const dlTag=(i.lastDl||"").split(" ")[0];
   if(i.lastDl)$("fDl").textContent=i.lastDl+(i.lastDlTime?", "+new Date(i.lastDlTime).toLocaleDateString("cs-CZ"):"");
   const newer=latest&&dlTag&&latest!==dlTag;
