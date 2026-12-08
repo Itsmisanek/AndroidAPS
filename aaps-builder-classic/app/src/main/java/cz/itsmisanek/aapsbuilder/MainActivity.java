@@ -151,6 +151,20 @@ public class MainActivity extends Activity {
             if (!types.isEmpty()) DownloadJob.start(MainActivity.this, tag, types);
         }
 
+        /** A file bundled in the app (e.g. aaps-auto-update.yml) as base64, or "" when missing. */
+        @JavascriptInterface
+        public String asset(String name) {
+            try (InputStream in = getAssets().open(name)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (IOException e) {
+                return "";
+            }
+        }
+
         /** GitHub call for the page, in the background; the answer goes to onApi(id, json). */
         @JavascriptInterface
         public void api(String id, String method, String path, String token, String body) {

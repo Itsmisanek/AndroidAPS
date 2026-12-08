@@ -87,6 +87,7 @@ nav button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
 .step{display:grid;grid-template-columns:34px 1fr;gap:12px;margin-top:22px}
 .sn{width:34px;height:34px;border-radius:50%;background:var(--go);color:var(--goInk);display:grid;place-items:center;font-weight:800}
 .sb h3{margin:4px 0 8px;font-size:18px}
+.gpart{margin:30px 0 0;padding-top:14px;border-top:1px solid var(--line);color:var(--go)}
 .sb p{margin:8px 0}
 code{background:var(--card);padding:1px 6px;border-radius:6px}
 .mock{background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:12px;font:14px/1.4 -apple-system,system-ui,sans-serif;color:#e6edf3}
@@ -133,7 +134,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
   <input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_…">
   <button id="loginBtn">Přihlásit</button>
   <div id="loginMsg"></div>
-  <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
+  <button class="alt" data-guide>📖 Návod: nastavení od začátku</button>
 </section>
 
 <!-- Shown when a new download is ready: install straight away, or pick the variant. -->
@@ -270,8 +271,14 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
     <button class="alt" id="driveClose">Zavřít</button>
   </div>
 
+  <h2 class="gap">Tvůj fork na GitHubu</h2>
+  <p class="small" id="forkMsg">Kontroluji…</p>
+  <button id="forkSetup" hidden>Připravit fork</button>
+  <p class="small">Aplikace potřebuje ve tvém forku AndroidAPS soubor <b>aaps-auto-update.yml</b>. Bez něj AAPS jen sestaví na Disk, ale nestáhne do telefonu. Na nahrání potřebuje klíč Contents a Workflows: Read and write.</p>
+
   <h2 class="gap">Účet a aplikace</h2>
-  <button class="alt" data-guide>📖 Návod: jak získat přístupový klíč</button>
+  <button class="alt" data-guide>📖 Návod: nastavení od začátku</button>
+  <button class="alt" data-guide="g5">🔑 Návod: jen přístupový klíč</button>
   <div class="who"><span>Přihlášen jako <b id="whoName"></b></span><button class="alt" id="logout">Odhlásit</button></div>
 
   <h2 class="gap">Aktualizace aplikace</h2>
@@ -285,20 +292,61 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
 </main>
 
 
-<!-- Picture guide: how to make the GitHub access token. Shown on first start and from Settings. -->
+<!-- Picture guide: the whole setup for a new user (fork, keys, token, app). Shown on first start and from Settings. -->
 <div id="guide" hidden>
   <div class="gwrap">
-    <div class="ghead"><b>Návod: přístupový klíč</b><button class="gx" id="guideClose" aria-label="Zavřít">✕</button></div>
-    <p class="small">Aplikace potřebuje od GitHubu přístupový klíč, aby mohla spouštět sestavení. Vyrobíš ho jednou, trvá to asi 2 minuty. Obrázky ukazují, kam ťuknout (<span class="hlt">oranžově</span>).</p>
+    <div class="ghead"><b>Návod: nastavení od začátku</b><button class="gx" id="guideClose" aria-label="Zavřít">✕</button></div>
+    <p class="small">Celé nastavení pro nového uživatele. Dělá se jednou a trvá asi 30–45 minut, části A jdou nejlíp na počítači. Obrázky ukazují, kam ťuknout (<span class="hlt">oranžově</span>).</p>
+    <p class="small">Už sestavuješ AAPS v prohlížeči (máš fork a klíče na GitHubu)? Přeskoč na <a href="#g5">krok 5</a>.</p>
+
+    <h2 class="gpart">A. GitHub: fork a klíče</h2>
 
     <div class="step"><div class="sn">1</div><div class="sb">
+      <h3>Účet na GitHubu a vlastní kopie AAPS (fork)</h3>
+      <p>Založ si účet na <b>github.com</b> (zdarma) a přihlas se. Pak otevři originál AAPS a ťukni na <b>Fork</b> → <b>Create fork</b>. Název nech <code>AndroidAPS</code>, aplikace ho hledá pod tímhle jménem.</p>
+      <div class="mock">
+        <div class="mt">nightscout / AndroidAPS</div>
+        <div class="mb2 hl">⑂ Fork</div>
+        <div class="ml">Repository name *</div><div class="mi">AndroidAPS</div>
+        <div class="mb3 hl" style="margin-top:10px">Create fork</div>
+      </div>
+      <a class="btn" href="https://github.com/nightscout/AndroidAPS/fork" target="_blank">Otevřít GitHub: vytvořit fork</a>
+    </div></div>
+
+    <div class="step"><div class="sn">2</div><div class="sb">
+      <h3>Zapni ve forku Actions</h3>
+      <p>Ve svém forku (<code>github.com/tvůj-účet/AndroidAPS</code>) ťukni nahoře na <b>Actions</b> a pak na zelené tlačítko. Bez toho GitHub nic nesestaví.</p>
+      <div class="mock">
+        <div class="mt">Workflows aren't being run on this forked repository</div>
+        <div class="mb3 hl">I understand my workflows, go ahead and enable them</div>
+      </div>
+    </div></div>
+
+    <div class="step"><div class="sn">3</div><div class="sb">
+      <h3>Podpisový klíč (KEYSTORE_SET)</h3>
+      <p>Každé AAPS musí být podepsané tvým klíčem. Vyrob ho (nebo nahraj ten, kterým už máš AAPS podepsané) podle oficiálního návodu, krok <b>Keystore</b>. Skončí to tajemstvím <code>KEYSTORE_SET</code> ve forku (Settings → Secrets and variables → Actions).</p>
+      <a class="btn alt" href="https://androidaps.readthedocs.io/cs/latest/SettingUpAaps/BrowserBuildKeystore.html" target="_blank">Oficiální návod: podpisový klíč</a>
+      <p class="bad2">⚠️ Když už v telefonu AAPS máš, použij stejný klíč, jakým je podepsané. S jiným klíčem nejde nová verze nainstalovat přes starou (musel bys AAPS odinstalovat a přijít o nastavení).</p>
+      <p class="small">Zálohu klíče udělá ve forku workflow <b>CI Keystore Export</b>. Ulož si ji, bez ní nový klíč znamená přeinstalovat AAPS.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">4</div><div class="sb">
+      <h3>Google Disk (GDRIVE_OAUTH2)</h3>
+      <p>Podle oficiálního návodu, krok <b>Google Drive</b>, povol GitHubu nahrávat na tvůj Disk. Skončí to tajemstvím <code>GDRIVE_OAUTH2</code> ve forku.</p>
+      <a class="btn alt" href="https://androidaps.readthedocs.io/cs/latest/SettingUpAaps/BrowserBuildGoogleDrive.html" target="_blank">Oficiální návod: Google Disk</a>
+      <p class="small">Je potřeba pro záložku <b>Sestavit</b> (hotové AAPS jde na Disk do složky AAPS). Stahování přímo do telefonu (tlačítko <b>Stáhnout</b>) funguje i bez něj. Když sestavení jednou skončí chybou <code>invalid_grant</code>, Google klíč zrušil: udělej tenhle krok znovu.</p>
+    </div></div>
+
+    <h2 class="gpart">B. Přístupový klíč pro aplikaci</h2>
+
+    <div class="step" id="g5"><div class="sn">5</div><div class="sb">
       <h3>Otevři stránku pro nový klíč</h3>
-      <p>Ťukni na tlačítko. Otevře se GitHub. Když chce přihlásit, přihlas se svým účtem.</p>
+      <p>Aplikace potřebuje od GitHubu přístupový klíč, aby mohla spouštět sestavení. Ťukni na tlačítko. Když GitHub chce přihlásit, přihlas se svým účtem.</p>
       <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank">Otevřít GitHub: nový klíč</a>
       <p class="small">Adresa: github.com/settings/personal-access-tokens/new</p>
     </div></div>
 
-    <div class="step"><div class="sn">2</div><div class="sb">
+    <div class="step"><div class="sn">6</div><div class="sb">
       <h3>Název a platnost</h3>
       <div class="mock">
         <div class="mt">New fine-grained personal access token</div>
@@ -308,7 +356,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       <p><b>Token name:</b> napiš <code>AAPS Builder</code>.<br><b>Expiration:</b> vyber <b>No expiration</b>. Když tam není, dej <b>Custom</b> a datum za rok.</p>
     </div></div>
 
-    <div class="step"><div class="sn">3</div><div class="sb">
+    <div class="step"><div class="sn">7</div><div class="sb">
       <h3>Jen tvůj repozitář AndroidAPS</h3>
       <div class="mock">
         <div class="mt">Repository access</div>
@@ -320,19 +368,21 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       <p>Ťukni na <b>Only select repositories</b>, pak na <b>Select repositories</b> a vyber <b>AndroidAPS</b>.</p>
     </div></div>
 
-    <div class="step"><div class="sn">4</div><div class="sb">
+    <div class="step"><div class="sn">8</div><div class="sb">
       <h3>Oprávnění</h3>
       <div class="mock">
         <div class="mt">Permissions</div>
         <div class="mb2 hl">+ Add permissions</div>
         <div class="mp hl"><span>Actions</span><span class="sel">Read and write ▾</span></div>
-        <div class="mp hl"><span>Contents</span><span class="sel">Read-only ▾</span></div>
+        <div class="mp hl"><span>Contents</span><span class="sel">Read and write ▾</span></div>
+        <div class="mp hl"><span>Workflows</span><span class="sel">Read and write ▾</span></div>
         <div class="mp"><span>Metadata</span><span class="dim">Read-only</span></div>
       </div>
-      <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b> a <b>Contents</b>.<br>U <b>Actions</b> nastav <b>Read and write</b>, u <b>Contents</b> nech <b>Read-only</b>. Metadata se nastaví samo. Nic jiného neměň.</p>
+      <p>Ťukni na <b>Add permissions</b> (nebo rozbal <b>Repository permissions</b>) a zaškrtni <b>Actions</b>, <b>Contents</b> a <b>Workflows</b>. U všech tří nastav <b>Read and write</b>. Metadata se nastaví samo. Nic jiného neměň.</p>
+      <p class="small"><b>Contents</b> a <b>Workflows</b> potřebuje aplikace jen na přípravu forku v kroku 11. Potom je klidně vrať na <b>Read-only</b> (Contents) a odeber (Workflows), <b>Actions</b> nech na Read and write.</p>
     </div></div>
 
-    <div class="step"><div class="sn">5</div><div class="sb">
+    <div class="step"><div class="sn">9</div><div class="sb">
       <h3>Vytvoř a zkopíruj klíč</h3>
       <div class="mock">
         <div class="mb3 hl">Generate token</div>
@@ -343,14 +393,44 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       <p class="bad2">⚠️ Kód se ukáže jen jednou. Nefoť ho a nikomu ho neposílej.</p>
     </div></div>
 
-    <div class="step"><div class="sn">6</div><div class="sb">
+    <div class="step"><div class="sn">10</div><div class="sb">
       <h3>Vlož ho sem do aplikace</h3>
       <div class="mock mine">
-        <div class="ml">GitHub účet</div><div class="mi hl">Itsmisanek</div>
+        <div class="ml">GitHub účet</div><div class="mi hl">tvůj-účet</div>
         <div class="ml">Přístupový klíč (token)</div><div class="mi hl">••••••••••••</div>
         <div class="mb4">Přihlásit</div>
       </div>
-      <p>Do <b>GitHub účet</b> napiš své jméno na GitHubu. Do <b>Přístupový klíč</b> podrž prst a dej <b>Vložit</b>. Ťukni <b>Přihlásit</b>.</p>
+      <p>Do <b>GitHub účet</b> napiš své jméno na GitHubu (to, které je v adrese forku). Do <b>Přístupový klíč</b> podrž prst a dej <b>Vložit</b>. Ťukni <b>Přihlásit</b>.</p>
+    </div></div>
+
+    <h2 class="gpart">C. V aplikaci</h2>
+
+    <div class="step"><div class="sn">11</div><div class="sb">
+      <h3>Připrav fork</h3>
+      <div class="mock mine">
+        <div class="mt">🛠️ Fork ještě není připravený</div>
+        <div class="dim">Bez toho AAPS nestáhnu do telefonu.</div>
+        <div class="mb4 hl">Připravit fork</div>
+      </div>
+      <p>Po přihlášení se v <b>Přehledu</b> objeví tohle upozornění. Ťukni <b>Připravit fork</b>. Aplikace nahraje do tvého forku soubor <code>aaps-auto-update.yml</code>, který sestavuje AAPS rovnou pro telefon. Stejné tlačítko je i v <b>Nastavení → Tvůj fork na GitHubu</b>.</p>
+      <p class="small">Když hlásí, že klíč nemá právo, vrať se ke kroku 8: u klíče na GitHubu (Settings → Developer settings → Fine-grained tokens → AAPS Builder → Edit) přidej Contents a Workflows: Read and write.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">12</div><div class="sb">
+      <h3>Co stahovat</h3>
+      <p>V <b>Nastavení → Až vyjde nová verze</b> zaškrtni, co chceš mít v telefonu: <b>AAPS plná verze</b> pro telefon, který řídí pumpu, <b>AAPSClient</b> pro telefon rodiče, který jen sleduje. Případně i <b>⌚ Hodinky</b>. <b>Sama sestav a stáhni do telefonu</b> je zapnuté už od začátku: každou novou verzi AAPS aplikace sama sestaví a stáhne a ty jen ťukneš Nainstalovat. Kdo to nechce, odškrtne.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">13</div><div class="sb">
+      <h3>První stažení a instalace</h3>
+      <p>V <b>Přehledu</b> ťukni na <b>AAPS</b> a pak na <b>Stáhnout</b>. GitHub AAPS sestaví (asi 20–40 minut), aplikace ho sama stáhne a dá vědět upozorněním. Ťukni <b>Nainstalovat</b>. Napoprvé Android chce povolit <b>Instalovat neznámé aplikace</b> pro AAPS Builder, povol to.</p>
+      <p class="small">Záložka <b>Sestavit</b> místo toho pošle hotové AAPS na Google Disk (složka AAPS / verze), odkud ho nainstaluješ z aplikace Disk.</p>
+    </div></div>
+
+    <div class="step"><div class="sn">14</div><div class="sb">
+      <h3>Když vyjde nová AAPS</h3>
+      <p>Aplikace sama hlídá nové verze a dá vědět. Stáhnout jde hned. Aby nová verze byla i v seznamu na záložce <b>Sestavit</b>, otevři na GitHubu svůj fork a ťukni na <b>Sync fork</b> → <b>Update branch</b>.</p>
+      <p class="bad2">⚠️ Nikdy neťukej na <b>Discard commits</b>: smazalo by to soubor z kroku 11 (pak stačí znovu Připravit fork).</p>
     </div></div>
 
     <button id="guideDone">Rozumím, jdu na to</button>
@@ -425,8 +505,13 @@ async function login(){
     $("whoName").textContent=user;
     $("login").hidden=true;$("nav").hidden=false;showTab("prehled");
     pushNative();say("loginMsg","");
-    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>showFacts(r.tag_name)).catch(()=>{});
+    gh("/repos/nightscout/AndroidAPS/releases/latest").then(r=>{showFacts(r.tag_name);
+      // A fork without the "latest" option (plain upstream aaps-ci.yml): still start on the newest release.
+      const sel=$("ver"),o=[...sel.options].find(x=>x.value===r.tag_name);
+      if(!sel.querySelector('option[value="latest"]')&&o){sel.value=r.tag_name;o.textContent=r.tag_name+" (nejnovější)"}
+    }).catch(()=>{});
     loadRuns();clearInterval(timer);timer=setInterval(loadRuns,20000);
+    forkCheck();
   }catch(e){
     say("loginMsg",e.status===401?"Klíč nefunguje. Zkontroluj, že je celý a nevypršel.":e.status===404?`Nenašel jsem ${user}/${REPO} s AAPS CI, nebo k němu klíč nemá přístup.`:"Chyba: "+e.message,1);
   }finally{$("loginBtn").disabled=false}
@@ -489,7 +574,8 @@ function showPicked(){
   try{render()}catch(e){}
 }
 function pushNative(){const a=autoGet();showPicked();store.set("auto",JSON.stringify(a));try{window.AapsNative&&AapsNative.save(user,token,a.autoBuild,a.dl.concat(a.wear?["wear"]:[]).join(","),a.wifiOnly)}catch(e){}}
-{let a={autoBuild:false,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
+// New users: automatic build + download of each new AAPS is on by default (Michal 2026-12-08).
+{let a={autoBuild:true,dl:["aapsclientRelease"],wifiOnly:true};try{a={...a,...JSON.parse(store.get("auto")||"{}")}}catch(e){}
 if(a.variant&&!a.dl.includes(a.variant))a.dl=[a.variant];
 $("autoBuild").checked=a.autoBuild;document.querySelectorAll(".dlv").forEach(i=>i.checked=a.dl.includes(i.value));$("dlMoreBox").open=a.dl.some(v=>/Debug$/.test(v));showPicked();$("dlWear").checked=!!a.wear;$(a.wifiOnly?"netWifi":"netAny").checked=true;}
 ["autoBuild","dlWear","netWifi","netAny"].forEach(id=>$(id).onchange=pushNative);document.querySelectorAll(".dlv").forEach(i=>i.onchange=pushNative);
@@ -497,7 +583,7 @@ $("autoBuild").checked=a.autoBuild;document.querySelectorAll(".dlv").forEach(i=>
 $("ver").addEventListener("change",()=>say("runMsg",""));
 // Header facts come from the app (AapsNative.info); in a plain browser they stay hidden.
 // What Přehled shows, filled by showFacts, gdhStatus, showReady and onSelfCheck.
-const st={aaps:{},gdh:null,ready:[],self:null,app:""};
+const st={aaps:{},gdh:null,ready:[],self:null,app:"",fork:"?"};
 const cleanV=v=>(v||"").replace(/_SECOND$/,"");
 const vSet=(id,text,cls)=>{const e=$(id);e.textContent=text;e.className="v"+(cls?" "+cls:"")};
 // Ticked types (Nastavení → Stáhnout) that this phone does not have in the newest version yet.
@@ -561,6 +647,7 @@ function render(){
   vSet("vSelf",st.self?st.app+" → "+st.self:(st.app?st.app+" ✓":"–"),st.self?"up":"okc");
   // Notices: only new things.
   const al=[],nm=v=>({gdh:"GDH",gdh2:"GDH Second",gdhWear:"GDH",gdh2Wear:"GDH Second"})[v]||vName(v.replace(/Wear$/,""));
+  if(st.fork==="missing")al.push(["🛠️","Fork ještě není připravený","Bez toho AAPS nestáhnu do telefonu.","Připravit fork","data-forksetup"]);
   if(st.self)al.push(["🔄",`Nová verze AAPS Builder ${st.self}`,`Teď máš ${st.app}.`,"Nainstalovat",'data-selfinstall']);
   if(a.newer)al.push(["🔔",`Vyšla AAPS ${a.latest}`,(iv.length?`V telefonu máš ${iv.find(v=>v!==latest)}.`:`Naposledy staženo: ${a.dlTag}.`),"Sestavit",'data-gobuild']);
   if(st.gdh&&st.gdh.tag)for(const[k,lab,v]of[["gdh","GlucoDataHandler",st.gdh.installed],["gdh2","GDH Second",st.gdh.installed2]]){
@@ -575,6 +662,7 @@ function render(){
 // One place that gives every action button its job (buttons are drawn again often).
 function wire(){
   document.querySelectorAll("[data-gobuild]").forEach(b=>b.onclick=()=>showTab("sestavit"));
+  document.querySelectorAll("[data-forksetup]").forEach(b=>b.onclick=()=>{showTab("nastaveni");$("forkMsg").scrollIntoView();forkSetup()});
   document.querySelectorAll("[data-selfinstall]").forEach(b=>b.onclick=()=>{try{AapsNative.selfInstall()}catch(e){}});
   document.querySelectorAll("[data-gdhdl]").forEach(b=>b.onclick=()=>{
     if(!gdhBoxes.some(x=>x.checked)){showTab("nastaveni");return}gdhStatus(true)});
@@ -589,6 +677,40 @@ document.querySelectorAll("button.app").forEach(b=>b.onclick=()=>{
   if(open){b.classList.add("on");$("d-"+b.dataset.app).hidden=false}
 });
 $("goBuild").onclick=()=>showTab("sestavit");
+// The fork needs aaps-auto-update.yml (makes the artifacts the app downloads). A new user's
+// fork has only aaps-ci.yml, so the app can put the file there itself (bundled at build time).
+const AUTO_WF="aaps-auto-update.yml",AUTO_PATH=".github/workflows/"+AUTO_WF;
+const b64text=s=>new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g,"")),c=>c.charCodeAt(0)));
+const autoAsset=()=>{try{return window.AapsNative&&AapsNative.asset?AapsNative.asset(AUTO_WF):""}catch(e){return""}};
+async function forkCheck(){
+  try{const f=await gh(`/repos/${user}/${REPO}/contents/${AUTO_PATH}?ref=${branch}`);const mine=autoAsset();
+    st.fork=!mine||b64text(f.content)===b64text(mine)?"ok":"old";
+  }catch(e){st.fork=e.status===404?"missing":"?"}
+  forkShow();render();
+}
+function forkShow(){
+  $("forkMsg").textContent={ok:"Fork je připravený ✓",old:"Ve forku je jiná verze aaps-auto-update.yml než v aplikaci. Můžeš ji aktualizovat.",missing:"Ve forku chybí aaps-auto-update.yml. Ťukni na Připravit fork.","?":"Fork se nepodařilo zkontrolovat."}[st.fork]||"";
+  $("forkSetup").hidden=st.fork==="ok";$("forkSetup").textContent=st.fork==="old"?"Aktualizovat fork":"Připravit fork";
+}
+async function forkSetup(){
+  const b=$("forkSetup");if(b.disabled)return;b.disabled=true;$("forkMsg").textContent="Nahrávám do forku…";
+  try{
+    const mine=autoAsset();
+    if(!mine)throw new Error("V této verzi aplikace soubor chybí, aktualizuj aplikaci.");
+    let sha=null;
+    try{sha=(await gh(`/repos/${user}/${REPO}/contents/${AUTO_PATH}?ref=${branch}`)).sha}catch(e){if(e.status!==404)throw e}
+    await gh(`/repos/${user}/${REPO}/contents/${AUTO_PATH}`,{method:"PUT",body:JSON.stringify({message:(sha?"Update":"Add")+" AAPS Auto Update workflow (AAPS Builder app)",content:mine,branch,...(sha?{sha}:{})})});
+    // A fork can have the workflow switched off; a brand new file may not be known yet (ignore).
+    try{await gh(`/repos/${user}/${REPO}/actions/workflows/${AUTO_WF}/enable`,{method:"PUT",body:"{}"})}catch(e){}
+    st.fork="ok";forkShow();render();
+  }catch(e){
+    $("forkMsg").textContent=(e.status===403||e.status===404)
+      ?"Klíč nemá právo měnit fork. Na GitHubu otevři Settings → Developer settings → Fine-grained tokens → AAPS Builder → Edit, dej Contents a Workflows: Read and write, ulož a zkus to znovu."
+      :"Nepodařilo se: "+e.message+(e.status?" (kód "+e.status+")":"");
+    $("forkSetup").hidden=false;
+  }finally{b.disabled=false}
+}
+$("forkSetup").onclick=forkSetup;
 // Shows which release "latest" means, e.g. "nejnovější (4.0.1)".
 function labelLatest(tag){
   if(tag)labelLatest.tag=tag;
@@ -684,9 +806,11 @@ window.gotDrive=(link,shared)=>{
 };
 try{const l=window.AapsNative&&AapsNative.takeDrive&&AapsNative.takeDrive();if(l)setTimeout(()=>gotDrive(l,true),0)}catch(e){}
 $("user").value=user;$("token").value=token;
-function openGuide(){$("guide").hidden=false;$("guide").scrollTop=0}
+function openGuide(at){$("guide").hidden=false;$("guide").scrollTop=0;const t=typeof at==="string"&&at&&$(at);if(t)t.scrollIntoView()}
 function closeGuide(){$("guide").hidden=true;store.set("guideSeen","1")}
-document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=openGuide);
+document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=()=>openGuide(b.dataset.guide));
+// Links inside the guide (e.g. "skip to step 5") scroll the guide, not the page.
+document.querySelectorAll('#guide a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();const t=$(a.getAttribute("href").slice(1));if(t)t.scrollIntoView()});
 // Update of this app itself (SelfUpdate.java). Only inside the app, not in a plain browser.
 $("selfCheckBtn").onclick=()=>{
   if(!window.AapsNative||!AapsNative.selfCheck){$("selfMsg").textContent="Funguje jen v aplikaci.";return}

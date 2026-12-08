@@ -12,6 +12,7 @@ on:
     paths:
       - 'aaps-builder-classic/**'
       - '.github/workflows/aaps-builder-classic.yml'
+      - '.github/workflows/aaps-auto-update.yml'
 
 concurrency:
   group: aaps-builder-classic
@@ -78,6 +79,8 @@ jobs:
 
       - name: Build signed APK
         run: |
+          # The app puts this workflow into a new user's fork ("Připravit fork").
+          cp .github/workflows/aaps-auto-update.yml aaps-builder-classic/app/src/main/assets/aaps-auto-update.yml
           gradle -p aaps-builder-classic :app:assembleRelease \
             -PversionCode=${{ github.run_number }} \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/keystore/keystore.jks" \
