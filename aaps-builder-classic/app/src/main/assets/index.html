@@ -137,9 +137,9 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
 <section id="login">
   <h2>Přihlášení</h2>
   <label for="user">GitHub účet</label>
-  <input id="user" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="např. Itsmisanek">
+  <input id="user" autocomplete="username" autocapitalize="off" spellcheck="false">
   <label for="token">Přístupový klíč (token)</label>
-  <input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_…">
+  <input id="token" type="password" autocomplete="current-password" spellcheck="false">
   <button id="loginBtn">Přihlásit</button>
   <div id="loginMsg"></div>
   <button class="alt" data-guide>📖 Návod: nastavení od začátku</button>
@@ -310,6 +310,8 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
     <p class="small">Už sestavuješ AAPS v prohlížeči (máš fork a klíče na GitHubu)? Přeskoč na <a href="#g5">krok 5</a>.</p>
 
     <h2 class="gpart">A. GitHub: fork a klíče</h2>
+    <label for="gUser">Tvůj GitHub účet (aby odkazy níž vedly rovnou do tvého forku)</label>
+    <input id="gUser" autocapitalize="off" spellcheck="false">
 
     <div class="step"><div class="sn">1</div><div class="sb">
       <h3>Účet na GitHubu a vlastní kopie AAPS (fork)</h3>
@@ -326,6 +328,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
     <div class="step"><div class="sn">2</div><div class="sb">
       <h3>Zapni ve forku Actions</h3>
       <p>Ve svém forku (<code>github.com/tvůj-účet/AndroidAPS</code>) ťukni nahoře na <b>Actions</b> a pak na zelené tlačítko. Bez toho GitHub nic nesestaví.</p>
+      <a class="btn alt" data-fork="/actions" href="https://github.com/" target="_blank">Otevřít Actions v mém forku</a>
       <div class="mock">
         <div class="mt">Workflows aren't being run on this forked repository</div>
         <div class="mb3 hl">I understand my workflows, go ahead and enable them</div>
@@ -336,14 +339,18 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       <h3>Podpisový klíč (KEYSTORE_SET)</h3>
       <p>Každé AAPS musí být podepsané tvým klíčem. Vyrob ho (nebo nahraj ten, kterým už máš AAPS podepsané) podle oficiálního návodu, krok <b>Keystore</b>. Skončí to tajemstvím <code>KEYSTORE_SET</code> ve forku (Settings → Secrets and variables → Actions).</p>
       <a class="btn alt" href="https://androidaps.readthedocs.io/cs/latest/SettingUpAaps/BrowserBuildKeystore.html" target="_blank">Oficiální návod: podpisový klíč</a>
+      <a class="btn alt" data-fork="/settings/secrets/actions/new" href="https://github.com/" target="_blank">Přidat tajemství v mém forku</a>
+      <a class="btn alt" data-fork="/settings/secrets/actions" href="https://github.com/" target="_blank">Zkontrolovat tajemství v mém forku</a>
       <p class="bad2">⚠️ Když už v telefonu AAPS máš, použij stejný klíč, jakým je podepsané. S jiným klíčem nejde nová verze nainstalovat přes starou (musel bys AAPS odinstalovat a přijít o nastavení).</p>
       <p class="small">Zálohu klíče udělá ve forku workflow <b>CI Keystore Export</b>. Ulož si ji, bez ní nový klíč znamená přeinstalovat AAPS.</p>
+      <a class="btn alt" data-fork="/actions/workflows/keystore-export.yml" href="https://github.com/" target="_blank">Záloha klíče: CI Keystore Export</a>
     </div></div>
 
     <div class="step"><div class="sn">4</div><div class="sb">
       <h3>Google Disk (GDRIVE_OAUTH2)</h3>
       <p>Podle oficiálního návodu, krok <b>Google Drive</b>, povol GitHubu nahrávat na tvůj Disk. Skončí to tajemstvím <code>GDRIVE_OAUTH2</code> ve forku.</p>
       <a class="btn alt" href="https://androidaps.readthedocs.io/cs/latest/SettingUpAaps/BrowserBuildGoogleDrive.html" target="_blank">Oficiální návod: Google Disk</a>
+      <a class="btn alt" data-fork="/settings/secrets/actions/new" href="https://github.com/" target="_blank">Přidat tajemství v mém forku</a>
       <p class="small">Je potřeba pro záložku <b>Sestavit</b> (hotové AAPS jde na Disk do složky AAPS). Stahování přímo do telefonu (tlačítko <b>Stáhnout</b>) funguje i bez něj. Když sestavení jednou skončí chybou <code>invalid_grant</code>, Google klíč zrušil: udělej tenhle krok znovu.</p>
     </div></div>
 
@@ -406,7 +413,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
     <div class="step"><div class="sn">10</div><div class="sb">
       <h3>Vlož ho sem do aplikace</h3>
       <div class="mock mine">
-        <div class="ml">GitHub účet</div><div class="mi hl">tvůj-účet</div>
+        <div class="ml">GitHub účet</div><div class="mi hl">&nbsp;</div>
         <div class="ml">Přístupový klíč (token)</div><div class="mi hl">••••••••••••</div>
         <div class="mb4">Přihlásit</div>
       </div>
@@ -424,6 +431,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
       </div>
       <p>Po přihlášení se v <b>Přehledu</b> objeví tohle upozornění. Ťukni <b>Připravit fork</b>. Aplikace nahraje do tvého forku soubor <code>aaps-auto-update.yml</code>, který sestavuje AAPS rovnou pro telefon. Stejné tlačítko je i v <b>Nastavení → Tvůj fork na GitHubu</b>.</p>
       <p class="small">Když hlásí, že klíč nemá právo, vrať se ke kroku 8: u klíče na GitHubu (Settings → Developer settings → Fine-grained tokens → AAPS Builder → Edit) přidej Contents a Workflows: Read and write.</p>
+      <a class="btn alt" href="https://github.com/settings/personal-access-tokens" target="_blank">Otevřít moje přístupové klíče</a>
     </div></div>
 
     <div class="step"><div class="sn">12</div><div class="sb">
@@ -440,6 +448,7 @@ p,b,span,.msg,button{overflow-wrap:anywhere}
     <div class="step"><div class="sn">14</div><div class="sb">
       <h3>Když vyjde nová AAPS</h3>
       <p>Aplikace sama hlídá nové verze a dá vědět. Stáhnout jde hned. Aby nová verze byla i v seznamu na záložce <b>Sestavit</b>, otevři na GitHubu svůj fork a ťukni na <b>Sync fork</b> → <b>Update branch</b>.</p>
+      <a class="btn alt" data-fork="" href="https://github.com/" target="_blank">Otevřít můj fork</a>
       <p class="bad2">⚠️ Nikdy neťukej na <b>Discard commits</b>: smazalo by to soubor z kroku 11 (pak stačí znovu Připravit fork).</p>
     </div></div>
 
@@ -857,7 +866,13 @@ window.gotDrive=(link,shared)=>{
 };
 try{const l=window.AapsNative&&AapsNative.takeDrive&&AapsNative.takeDrive();if(l)setTimeout(()=>gotDrive(l,true),0)}catch(e){}
 $("user").value=user;$("token").value=token;
-function openGuide(at){$("guide").hidden=false;$("guide").scrollTop=0;const t=typeof at==="string"&&at&&$(at);if(t)t.scrollIntoView()}
+// Links in the guide go straight into the user's fork: github.com/<user>/AndroidAPS/...
+function guideLinks(){
+  const u=$("gUser").value.trim().replace(/^@/,"");
+  document.querySelectorAll("#guide [data-fork]").forEach(a=>{a.href=u?`https://github.com/${encodeURIComponent(u)}/${REPO}${a.dataset.fork}`:"https://github.com/";a.classList.toggle("dim",!u)});
+}
+$("gUser").oninput=()=>{guideLinks();if(!user)$("user").value=$("gUser").value};
+function openGuide(at){$("gUser").value=user||$("user").value.trim();guideLinks();$("guide").hidden=false;$("guide").scrollTop=0;const t=typeof at==="string"&&at&&$(at);if(t)t.scrollIntoView()}
 function closeGuide(){$("guide").hidden=true;store.set("guideSeen","1")}
 document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=()=>openGuide(b.dataset.guide));
 // Links inside the guide (e.g. "skip to step 5") scroll the guide, not the page.
